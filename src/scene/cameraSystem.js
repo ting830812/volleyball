@@ -1,6 +1,35 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
+export function getBroadcastPresetForViewport() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const aspect = w / Math.max(1, h);
+
+  // Portrait mobile: pull back & center on (0, 0.8, 0) so full 18m court fits horizontally!
+  if (aspect < 0.85) {
+    return {
+      pos: [0.0, 17.5, 27.5],
+      target: [0.0, 0.4, 0.0],
+      fov: 56,
+    };
+  }
+  // Compact / tablet or landscape mobile (sidebar collapsed by default)
+  if (w <= 900) {
+    return {
+      pos: [0.0, 10.2, 18.8],
+      target: [0.0, 1.0, 0.0],
+      fov: 50,
+    };
+  }
+  // Desktop with right sidebar open: shift target slightly right so full court sits cleanly left of sidebar
+  return {
+    pos: [2.4, 10.6, 19.6],
+    target: [1.8, 1.2, 0.0],
+    fov: 48,
+  };
+}
+
 export const CAMERA_PRESETS = {
   broadcast: {
     label: '轉播主視角',
@@ -39,7 +68,12 @@ export class CameraSystem {
     this.controls.dampingFactor = 0.08;
     this.controls.maxPolarAngle = Math.PI * 0.492; // stay above court floor
     this.controls.minDistance = 2.2;
-    this.controls.maxDistance = 32;
+    this.controls.maxDistance = 42;
+    this.controls.rotateSpeed = 0.85;
+    this.controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
 
     this.mode = 'free'; // 'free' | 'follow_ball' | 'player_pov'
     this.povPlayerId = 'andy';
@@ -117,20 +151,21 @@ export class CameraSystem {
       this.controls.enabled = true;
       this.controls.enablePan = true;
       this.controls.minDistance = 2.2;
-      this.controls.maxDistance = 32;
-      this.camera.fov = 48;
+      this.controls.maxDistance = 42;
+      const vp = getBroadcastPresetForViewport();
+      this.camera.fov = vp.fov;
       this.camera.updateProjectionMatrix();
     } else if (mode === 'follow_ball') {
       this.controls.enabled = true;
       this.controls.enablePan = false;
       this.controls.minDistance = 3.2;
-      this.controls.maxDistance = 20;
-      this.camera.fov = 50;
+      this.controls.maxDistance = 26;
+      const isPortrait = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
+      this.camera.fov = isPortrait ? 58 : 50;
       this.camera.updateProjectionMatrix();
-      // Preserve current camera offset direction or set a great follow angle
       const offset = this.camera.position.clone().sub(this.controls.target);
-      if (offset.length() < 4 || offset.length() > 16) {
-        this.followOffset.set(0, 4.4, 8.6);
+      if (offset.length() < 4 || offset.length() > 22) {
+        this.followOffset.set(0, isPortrait ? 6.5 : 4.4, isPortrait ? 13.5 : 8.6);
       } else {
         this.followOffset.copy(offset);
       }
@@ -168,10 +203,17 @@ export class CameraSystem {
   }
 
   applyPreset(presetKey, instant = false) {
-    const preset = CAMERA_PRESETS[presetKey];
+    let preset = CAMERA_PRESETS[presetKey];
     if (!preset) return;
+    if (presetKey === 'broadcast') {
+      preset = getBroadcastPresetForViewport();
+    }
     if (this.mode !== 'free') {
       this.setMode('free');
+    }
+    if (preset.fov) {
+      this.camera.fov = preset.fov;
+      this.camera.updateProjectionMatrix();
     }
     if (instant) {
       this.camera.position.set(...preset.pos);

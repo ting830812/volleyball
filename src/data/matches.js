@@ -88,11 +88,11 @@ class MatchCatalog {
   }
 
   getDefaultSet() {
-    // Prefer 2026-11-26 Set 3 if present, otherwise first available set
-    const preferred = this.setsByKey.get('2026-11-26::set3');
-    if (preferred) return this._ensureCompiled(preferred);
+    // Always default to the newest date & latest set (Rally #1)
     if (this.dates.length === 0) return null;
-    return this._ensureCompiled(this.dates[0].sets[0]);
+    const latestDate = this.dates[this.dates.length - 1];
+    const latestSet = latestDate.sets[latestDate.sets.length - 1];
+    return latestSet ? this._ensureCompiled(latestSet) : null;
   }
 }
 

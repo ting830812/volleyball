@@ -23,10 +23,12 @@ body,
 #app {
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg-dark);
   color: var(--text-main);
   font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+  overscroll-behavior: none;
 }
 
 #canvas-container {
@@ -34,6 +36,7 @@ body,
   inset: 0;
   z-index: 1;
   cursor: grab;
+  touch-action: none;
 }
 
 #canvas-container:active {
@@ -123,6 +126,29 @@ body,
 
 .nav-mini-btn:hover {
   background: rgba(255, 255, 255, 0.16);
+}
+
+.mobile-panel-btn {
+  display: none;
+  flex-shrink: 0;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(14, 165, 233, 0.22);
+  color: #e0f2fe;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 5px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: rgba(2, 6, 23, 0.58);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
 }
 
 .yt-btn {
@@ -1109,4 +1135,314 @@ body,
 
 .legend-chip .dot.right {
   background: var(--right-accent);
+}
+
+/* =========================================================
+   MOBILE & TABLET RESPONSIVE LAYOUT (<= 860px)
+   ========================================================= */
+@media (max-width: 860px) {
+  .mobile-panel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .reopen-panel-btn {
+    display: none !important;
+  }
+
+  /* Compact full-width top header */
+  .hud-scoreboard {
+    top: max(8px, env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+    padding: 8px 10px;
+    gap: 6px;
+    border-radius: 13px;
+  }
+
+  .hud-select {
+    font-size: 12px;
+    padding: 5px 7px;
+  }
+
+  .date-select {
+    width: 78px;
+  }
+
+  .team-pill {
+    padding: 3px 9px;
+  }
+
+  .team-name {
+    font-size: 12px;
+  }
+
+  .team-score {
+    font-size: 18px;
+  }
+
+  .match-clock {
+    font-size: 10.5px;
+  }
+
+  /* POV indicator neatly below top header */
+  .pov-badge {
+    top: calc(max(8px, env(safe-area-inset-top)) + 126px);
+    left: 8px;
+    right: auto;
+    max-width: calc(100vw - 16px);
+    font-size: 11px;
+    padding: 5px 10px;
+  }
+
+  /* Right sidebar turns into a smooth Bottom Sheet Drawer */
+  .side-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 70dvh;
+    max-height: 540px;
+    border-radius: 18px 18px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    z-index: 40;
+    padding-bottom: env(safe-area-inset-bottom);
+    transform: translateY(0);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  }
+
+  .side-panel.collapsed {
+    transform: translateY(105%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .panel-header {
+    padding: 12px 16px;
+  }
+
+  .panel-body {
+    padding: 10px 14px 18px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .player-btn {
+    padding: 8px 9px;
+    font-size: 12.5px;
+  }
+
+  .pbp-item,
+  .rally-card {
+    padding: 9px 10px;
+  }
+
+  /* Full-width readable live status bar above mobile dock */
+  .live-banner,
+  .live-banner.panel-collapsed {
+    left: 8px;
+    right: 8px;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 148px);
+    padding: 7px 11px;
+    gap: 9px;
+    border-radius: 11px;
+  }
+
+  .event-tag {
+    font-size: 10.5px;
+    padding: 3px 8px;
+  }
+
+  .banner-headline {
+    font-size: 12.5px;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+  }
+
+  .banner-detail {
+    font-size: 11px;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  /* Touch-friendly 2-tier mobile timeline dock */
+  .timeline-dock {
+    left: 8px;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 9px 11px 9px;
+    gap: 7px;
+    border-radius: 14px;
+  }
+
+  .timeline-controls {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 6px;
+  }
+
+  .scrubber-wrap {
+    order: 1;
+    flex: 1 0 100%;
+    gap: 4px;
+  }
+
+  /* Bigger finger-friendly scrubber track */
+  .scrubber-track {
+    height: 14px;
+    margin: 2px 0;
+  }
+
+  .scrubber-thumb {
+    width: 20px;
+    height: 20px;
+  }
+
+  .transport-btns {
+    order: 2;
+    gap: 6px;
+  }
+
+  .speed-loop-group {
+    order: 3;
+    gap: 5px;
+  }
+
+  .ctrl-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ctrl-btn.primary {
+    width: 38px;
+    height: 38px;
+  }
+
+  .speed-btn {
+    padding: 5px 6px;
+    font-size: 11px;
+  }
+
+  /* Horizontally scrollable 52-rally thumb bar on mobile! */
+  .set-timeline-row {
+    gap: 8px;
+    padding-top: 6px;
+  }
+
+  .set-tl-label {
+    min-width: auto;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .set-tl-title {
+    display: none;
+  }
+
+  .set-tl-pos {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .set-tl-legend {
+    display: none;
+  }
+
+  .set-tl-track-wrap {
+    overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .set-tl-track-wrap::-webkit-scrollbar {
+    display: none;
+  }
+
+  .set-tl-track {
+    width: max-content;
+    min-width: 100%;
+    gap: 3px;
+    height: 24px;
+    padding: 0 2px;
+  }
+
+  .set-tl-seg {
+    flex: 0 0 15px;
+    height: 15px;
+    border-radius: 4px;
+  }
+
+  .set-tl-seg.long {
+    height: 19px;
+  }
+
+  .set-tl-seg.active {
+    height: 22px;
+  }
+
+  .set-tl-tooltip,
+  .scrubber-tooltip {
+    display: none !important;
+  }
+}
+
+/* Landscape Mobile (short height) — maximize 3D court area */
+@media (max-height: 500px) and (max-width: 960px) {
+  .hud-scoreboard {
+    right: auto;
+    width: 360px;
+    padding: 6px 8px;
+    gap: 4px;
+  }
+
+  .sb-score-row {
+    gap: 6px;
+  }
+
+  .team-score {
+    font-size: 15px;
+  }
+
+  .live-banner,
+  .live-banner.panel-collapsed {
+    bottom: calc(max(6px, env(safe-area-inset-bottom)) + 106px);
+    padding: 5px 10px;
+  }
+
+  .banner-detail {
+    display: none;
+  }
+
+  .timeline-dock {
+    padding: 6px 10px;
+    gap: 5px;
+  }
+
+  .timeline-controls {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .scrubber-wrap {
+    order: 2;
+    flex: 1 1 auto;
+  }
+
+  .transport-btns {
+    order: 1;
+  }
+
+  .speed-loop-group {
+    order: 3;
+  }
 }

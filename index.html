@@ -2,8 +2,11 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>排球 3D 軌跡重播 — 11/26 Set 3</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>排球 3D 軌跡重播</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -18,10 +21,11 @@
 
       <!-- Top-Left Match Selector & Scoreboard HUD -->
       <header class="hud-scoreboard glass">
-        <!-- Row 1: Date + Set Selector -->
+        <!-- Row 1: Date + Set Selector + Mobile Drawer Button -->
         <div class="sb-selector-row">
           <select id="select-date" class="hud-select date-select" title="選擇比賽日期"></select>
           <select id="select-set" class="hud-select set-select" title="選擇局數 (Set)"></select>
+          <button class="mobile-panel-btn" id="mobile-panel-btn" title="開啟視角與逐球面板">☰ 視角</button>
         </div>
 
         <!-- Row 2: Rally Selector + YouTube Link -->
@@ -66,7 +70,10 @@
         <button id="pov-exit-btn" class="mini-btn" title="回到自由視角">退出視角</button>
       </div>
 
-      <!-- Right Side Control Panel -->
+      <!-- Mobile Drawer Backdrop -->
+      <div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+
+      <!-- Right Side Control Panel (Desktop sidebar / Mobile bottom sheet) -->
       <aside class="side-panel glass" id="side-panel">
         <div class="panel-header">
           <span class="panel-title">視角與球路分析</span>

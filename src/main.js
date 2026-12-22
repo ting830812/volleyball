@@ -113,6 +113,22 @@ const elPovExitBtn = document.getElementById('pov-exit-btn');
 const elSidePanel = document.getElementById('side-panel');
 const elTogglePanelBtn = document.getElementById('toggle-panel-btn');
 const elReopenPanelBtn = document.getElementById('reopen-panel-btn');
+const elMobilePanelBtn = document.getElementById('mobile-panel-btn');
+const elDrawerBackdrop = document.getElementById('drawer-backdrop');
+
+const isMobileLayout = () => window.innerWidth <= 860;
+
+function setSidePanelOpen(open) {
+  elSidePanel.classList.toggle('collapsed', !open);
+  elLiveBanner.classList.toggle('panel-collapsed', !open);
+  if (isMobileLayout()) {
+    elDrawerBackdrop.classList.toggle('hidden', !open);
+    elReopenPanelBtn.classList.add('hidden');
+  } else {
+    elDrawerBackdrop.classList.add('hidden');
+    elReopenPanelBtn.classList.toggle('hidden', open);
+  }
+}
 
 const elBtnPlay = document.getElementById('btn-play');
 const elBtnPrev = document.getElementById('btn-prev');
@@ -248,6 +264,7 @@ function renderAllRalliesList() {
     `;
     card.addEventListener('click', () => {
       loadRally(idx, true);
+      if (isMobileLayout()) setSidePanelOpen(false);
     });
     elRallyList.appendChild(card);
   });
@@ -324,6 +341,7 @@ function buildPbpAndMarkersForCurrentRally() {
     `;
     item.addEventListener('click', () => {
       seekTo(ev.t);
+      if (isMobileLayout()) setSidePanelOpen(false);
     });
     elPbpList.appendChild(item);
     pbpItems.push(item);
@@ -377,11 +395,14 @@ function loadRally(rallyIdx, autoPlay = true) {
   buildRosterForCurrentRally();
   buildPbpAndMarkersForCurrentRally();
 
-  // Sync active highlight on both the 52-rally bottom timeline and sidebar list
+  // Sync active highlight on both the bottom set timeline and sidebar list
   setTimelineSegs.forEach(({ seg, prog }, idx) => {
     const isAct = idx === currentRallyIndex;
     seg.classList.toggle('active', isAct);
     prog.style.width = isAct ? '0%' : '0%';
+    if (isAct && isMobileLayout()) {
+      seg.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
   });
 
   document.querySelectorAll('#rally-list .rally-card').forEach((c) => {
@@ -487,6 +508,7 @@ function selectPlayerPov(playerId) {
   cameraSystem.snapPovNextFrame = true;
   cameraSystem.setMode('player_pov', { playerId });
   updateCameraUi();
+  if (isMobileLayout()) setSidePanelOpen(false);
 }
 
 document.querySelectorAll('#cam-mode-group .seg-btn').forEach((btn) => {
@@ -504,6 +526,7 @@ document.querySelectorAll('#preset-grid .chip-btn').forEach((btn) => {
       b.classList.toggle('active', b === btn);
     });
     updateCameraUi();
+    if (isMobileLayout()) setSidePanelOpen(false);
   });
 });
 
@@ -549,16 +572,13 @@ document.getElementById('toggle-zones').addEventListener('change', (e) => {
   court.setZonesVisible(e.target.checked);
 });
 
-elTogglePanelBtn.addEventListener('click', () => {
-  elSidePanel.classList.add('collapsed');
-  elLiveBanner.classList.add('panel-collapsed');
-  elReopenPanelBtn.classList.remove('hidden');
+elTogglePanelBtn.addEventListener('click', () => setSidePanelOpen(false));
+elReopenPanelBtn.addEventListener('click', () => setSidePanelOpen(true));
+elMobilePanelBtn.addEventListener('click', () => {
+  const isClosed = elSidePanel.classList.contains('collapsed');
+  setSidePanelOpen(isClosed);
 });
-elReopenPanelBtn.addEventListener('click', () => {
-  elSidePanel.classList.remove('collapsed');
-  elLiveBanner.classList.remove('panel-collapsed');
-  elReopenPanelBtn.classList.add('hidden');
-});
+elDrawerBackdrop.addEventListener('click', () => setSidePanelOpen(false));
 
 // ===== 6. TIMELINE & PLAYBACK CONTROLS =====
 function setPlaying(playing) {
@@ -766,7 +786,7 @@ function updateSceneForTime(t, dt) {
     pbpItems.forEach((item, idx) => {
       item.classList.toggle('active', idx === evIdx);
     });
-    if (evIdx >= 0 && pbpItems[evIdx] && !elPanePbp.classList.contains('hidden')) {
+    if (evIdx >= 0 && pbpItems[evIdx] && !elPanePbp.classList.contains('hidden') && !isMobileLayout()) {
       pbpItems[evIdx].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }
@@ -775,6 +795,9 @@ function updateSceneForTime(t, dt) {
 }
 
 // ===== 9. INITIALIZE & MAIN LOOP =====
+// Start with drawer collapsed on mobile so the full 3D court is immediately visible!
+document.title = `排球 3D 軌跡重播 — ${activeSet.title}`;
+setSidePanelOpen(!isMobileLayout());
 populateDateAndSetSelectors();
 populateRallySelector();
 loadRally(0, true);
@@ -817,8 +840,22 @@ function animate(now) {
 
 requestAnimationFrame(animate);
 
+// Handle window resize & portrait/landscape orientation switch
+let lastWasMobile = isMobileLayout();
+let lastWasPortrait = window.innerWidth < window.innerHeight;
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const nowMobile = isMobileLayout();
+  const nowPortrait = window.innerWidth < window.innerHeight;
+  if (nowMobile !== lastWasMobile) {
+    lastWasMobile = nowMobile;
+    setSidePanelOpen(!nowMobile);
+  }
+  if (nowPortrait !== lastWasPortrait && cameraSystem.mode === 'free') {
+    lastWasPortrait = nowPortrait;
+    cameraSystem.applyPreset('broadcast', true);
+  }
 });
