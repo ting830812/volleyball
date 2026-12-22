@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>排球 3D 軌跡重播 — 11/26 Set 3</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <!-- 3D Viewport -->
+      <div id="canvas-container"></div>
+
+      <!-- Top-Left Match Selector & Scoreboard HUD -->
+      <header class="hud-scoreboard glass">
+        <!-- Row 1: Date + Set Selector -->
+        <div class="sb-selector-row">
+          <select id="select-date" class="hud-select date-select" title="選擇比賽日期"></select>
+          <select id="select-set" class="hud-select set-select" title="選擇局數 (Set)"></select>
+        </div>
+
+        <!-- Row 2: Rally Selector + YouTube Link -->
+        <div class="sb-rally-row">
+          <button class="nav-mini-btn" id="btn-prev-rally" title="上一球 ([)">◀</button>
+          <select id="select-rally" class="hud-select rally-select" title="選擇球號"></select>
+          <button class="nav-mini-btn" id="btn-next-rally" title="下一球 (])">▶</button>
+          <a
+            id="yt-link"
+            class="yt-btn"
+            href="#"
+            target="_blank"
+            rel="noopener"
+            title="開啟原片對應時間點"
+            >原片 ↗</a
+          >
+        </div>
+
+        <!-- Row 3: Live Score & Match Clock -->
+        <div class="sb-score-row">
+          <div class="team-pill left" id="pill-left">
+            <span class="team-dot"></span>
+            <span class="team-name" id="name-left">左隊</span>
+            <span class="team-score" id="score-left">0</span>
+          </div>
+          <div class="score-mid">
+            <span class="score-colon">:</span>
+            <span class="match-clock" id="match-clock">00:43:08.5</span>
+          </div>
+          <div class="team-pill right" id="pill-right">
+            <span class="team-score" id="score-right">0</span>
+            <span class="team-name" id="name-right">右隊</span>
+            <span class="team-dot"></span>
+          </div>
+        </div>
+      </header>
+
+      <!-- POV Indicator Pill -->
+      <div class="pov-badge glass hidden" id="pov-badge">
+        <span class="pov-dot"></span>
+        <span id="pov-badge-text">正在觀看球員視角</span>
+        <button id="pov-exit-btn" class="mini-btn" title="回到自由視角">退出視角</button>
+      </div>
+
+      <!-- Right Side Control Panel -->
+      <aside class="side-panel glass" id="side-panel">
+        <div class="panel-header">
+          <span class="panel-title">視角與球路分析</span>
+          <button class="icon-btn" id="toggle-panel-btn" title="收合側邊欄">»</button>
+        </div>
+
+        <div class="panel-body">
+          <!-- Camera Mode Switcher -->
+          <section class="panel-section">
+            <div class="section-label">攝影機視角模式</div>
+            <div class="segmented-3" id="cam-mode-group">
+              <button class="seg-btn active" data-mode="free">滑鼠自由</button>
+              <button class="seg-btn" data-mode="follow_ball">跟隨球</button>
+              <button class="seg-btn" data-mode="player_pov">球員視角</button>
+            </div>
+
+            <!-- Subpanel: Free Camera Presets -->
+            <div class="cam-subpanel" id="sub-free">
+              <div class="hint-text">左鍵拖曳旋轉 · 右鍵平移 · 滾輪縮放 · 點擊球員可切換視角</div>
+              <div class="preset-grid" id="preset-grid">
+                <button class="chip-btn active" data-preset="broadcast">轉播主視角</button>
+                <button class="chip-btn" data-preset="tactical_top">高空俯視</button>
+                <button class="chip-btn" data-preset="net_side">網口近景</button>
+                <button class="chip-btn" data-preset="left_end">左隊底線</button>
+                <button class="chip-btn" data-preset="right_end">右隊底線</button>
+              </div>
+            </div>
+
+            <!-- Subpanel: Follow Ball -->
+            <div class="cam-subpanel hidden" id="sub-follow">
+              <div class="hint-text">
+                攝影機已鎖定自動跟隨排球飛行軌跡。仍可使用滑鼠左鍵拖曳旋轉跟拍角度、滾輪縮放距離！
+              </div>
+            </div>
+
+            <!-- Subpanel: Player POV -->
+            <div class="cam-subpanel hidden" id="sub-pov">
+              <div class="pov-style-row">
+                <div class="segmented-2" id="pov-style-group">
+                  <button class="seg-btn active" data-style="first_person">第一人稱眼部</button>
+                  <button class="seg-btn" data-style="third_person">第三人稱肩後</button>
+                </div>
+                <label class="check-pill" title="視線自動跟著排球移動；拖曳滑鼠可微調方向，雙擊回正">
+                  <input type="checkbox" id="pov-lock-ball" checked />
+                  <span>鎖定看球</span>
+                </label>
+              </div>
+              <div class="hint-text" id="pov-hint">拖曳滑鼠可環顧四周，雙擊畫面回正視線</div>
+
+              <div class="roster-grid">
+                <div class="roster-col">
+                  <div class="roster-team-title left">左隊 (當前輪轉)</div>
+                  <div class="roster-list" id="roster-left"></div>
+                </div>
+                <div class="roster-col">
+                  <div class="roster-team-title right">右隊 (當前輪轉)</div>
+                  <div class="roster-list" id="roster-right"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Display Options -->
+          <section class="panel-section">
+            <div class="section-label">顯示圖層</div>
+            <div class="display-row">
+              <div class="segmented-3 compact" id="trail-mode-group">
+                <button class="seg-btn active" data-trail="trail">動態拖尾</button>
+                <button class="seg-btn" data-trail="full">完整軌跡</button>
+                <button class="seg-btn" data-trail="off">隱藏軌跡</button>
+              </div>
+            </div>
+            <div class="toggle-pills">
+              <label class="check-pill">
+                <input type="checkbox" id="toggle-labels" checked />
+                <span>球員名牌</span>
+              </label>
+              <label class="check-pill">
+                <input type="checkbox" id="toggle-zones" checked />
+                <span>站位區域 (1–6號位)</span>
+              </label>
+            </div>
+          </section>
+
+          <!-- Tabbed List: Current Rally Play-by-Play OR All Rallies in Set -->
+          <section class="panel-section flex-grow">
+            <div class="segmented-2 compact" id="list-tab-group">
+              <button class="seg-btn active" data-tab="pbp">本球逐觸球</button>
+              <button class="seg-btn" data-tab="rallies" id="tab-rallies-label">全場 52 球</button>
+            </div>
+
+            <!-- Tab 1: Current Rally Play-by-Play -->
+            <div class="tab-pane" id="pane-pbp">
+              <div class="rally-summary-box" id="rally-summary-box"></div>
+              <div class="pbp-list" id="pbp-list"></div>
+            </div>
+
+            <!-- Tab 2: All Rallies Browser -->
+            <div class="tab-pane hidden" id="pane-rallies">
+              <div class="filter-pills" id="rally-filter-group">
+                <button class="chip-btn active" data-filter="all">全部</button>
+                <button class="chip-btn" data-filter="left">左隊得分</button>
+                <button class="chip-btn" data-filter="right">右隊得分</button>
+                <button class="chip-btn" data-filter="long">多拍精彩</button>
+              </div>
+              <div class="rally-list" id="rally-list"></div>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <!-- Floating button to re-open collapsed panel -->
+      <button class="reopen-panel-btn glass hidden" id="reopen-panel-btn">☰ 視角與紀錄</button>
+
+      <!-- Bottom Live Commentary Status Bar (wide, right above timeline dock) -->
+      <div class="live-banner glass" id="live-banner">
+        <span class="event-tag" id="banner-tag">準備發球</span>
+        <div class="banner-text">
+          <div class="banner-headline" id="banner-headline">載入中...</div>
+          <div class="banner-detail" id="banner-detail">點擊下方播放鍵或拖曳時間軸觀看完整球路與站位變化</div>
+        </div>
+      </div>
+
+      <!-- Bottom Dual Timeline Dock: Current Rally Scrubber + Full-Set 52-Rally Timeline -->
+      <footer class="timeline-dock glass">
+        <!-- Row 1: Current Rally Time Scrubber -->
+        <div class="timeline-controls">
+          <div class="transport-btns">
+            <button class="ctrl-btn" id="btn-prev" title="上一觸球點 (←)">⏮</button>
+            <button class="ctrl-btn primary" id="btn-play" title="播放 / 暫停 (Space)">▶</button>
+            <button class="ctrl-btn" id="btn-next" title="下一觸球點 (→)">⏭</button>
+          </div>
+
+          <div class="scrubber-wrap">
+            <div class="scrubber-track" id="scrubber-track">
+              <div class="scrubber-fill" id="scrubber-fill"></div>
+              <div class="scrubber-markers" id="scrubber-markers"></div>
+              <div class="scrubber-thumb" id="scrubber-thumb"></div>
+              <div class="scrubber-tooltip hidden" id="scrubber-tooltip"></div>
+            </div>
+            <div class="time-readout">
+              <span id="time-current">00:43:08.5</span>
+              <span class="time-rel" id="time-rel">0.0s / 13.0s</span>
+              <span id="time-end">00:43:21.5</span>
+            </div>
+          </div>
+
+          <div class="speed-loop-group">
+            <div class="speed-pills" id="speed-group">
+              <button class="speed-btn" data-speed="0.25">0.25x</button>
+              <button class="speed-btn" data-speed="0.5">0.5x</button>
+              <button class="speed-btn active" data-speed="1">1x</button>
+              <button class="speed-btn" data-speed="1.5">1.5x</button>
+            </div>
+            <button
+              class="ctrl-btn mode-btn active"
+              id="btn-loop"
+              title="循環模式：目前為單球循環（點擊切換連續播放下一球）"
+            >
+              🔁
+            </button>
+          </div>
+        </div>
+
+        <!-- Row 2: Full-Set Match Timeline Bar (all 52 rallies) -->
+        <div class="set-timeline-row">
+          <div class="set-tl-label">
+            <span class="set-tl-title" id="set-tl-title">全場 52 球</span>
+            <span class="set-tl-pos" id="set-tl-pos">第 1 / 52 球</span>
+          </div>
+          <div class="set-tl-track-wrap">
+            <div class="set-tl-track" id="set-tl-track"></div>
+            <div class="set-tl-tooltip hidden" id="set-tl-tooltip"></div>
+          </div>
+          <div class="set-tl-legend">
+            <span class="legend-chip"><i class="dot left"></i>左隊</span>
+            <span class="legend-chip"><i class="dot right"></i>右隊</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
