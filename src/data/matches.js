@@ -88,11 +88,11 @@ class MatchCatalog {
   }
 
   getDefaultSet() {
-    // Always default to the newest date & latest set (Rally #1)
+    // Always default to the newest date's first set (Set 1, Rally #1)
     if (this.dates.length === 0) return null;
     const latestDate = this.dates[this.dates.length - 1];
-    const latestSet = latestDate.sets[latestDate.sets.length - 1];
-    return latestSet ? this._ensureCompiled(latestSet) : null;
+    const firstSet = latestDate.sets[0];
+    return firstSet ? this._ensureCompiled(firstSet) : null;
   }
 }
 
