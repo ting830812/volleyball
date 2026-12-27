@@ -21,10 +21,11 @@
 
       <!-- Top-Left Match Selector & Scoreboard HUD -->
       <header class="hud-scoreboard glass">
-        <!-- Row 1: Date + Set Selector + Mobile Drawer Button -->
+        <!-- Row 1: Date + Set Selector + Stats Report + Mobile Drawer Button -->
         <div class="sb-selector-row">
           <select id="select-date" class="hud-select date-select" title="選擇比賽日期"></select>
           <select id="select-set" class="hud-select set-select" title="選擇局數 (Set)"></select>
+          <button class="stats-nav-btn" id="open-stats-btn" title="查詢全系列 20 位球員戰績統計與得分球號">📊 戰績</button>
           <button class="mobile-panel-btn" id="mobile-panel-btn" title="開啟視角與逐球面板">☰ 視角</button>
         </div>
 
@@ -254,6 +255,9 @@
           </div>
         </div>
       </footer>
+
+      <!-- Season Stats Report Query Overlay View (#stats) -->
+      <div id="stats-page" class="stats-page hidden"></div>
     </div>
 
     <script type="module" src="/src/main.js"></script>

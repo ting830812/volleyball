@@ -119,7 +119,7 @@ export class PlayerRig {
     chestMesh.castShadow = true;
     this.torso.add(chestMesh);
 
-    // Optional front/shoulder white accent pattern (Andy / Kaiwei)
+    // Optional front/shoulder white accent pattern
     if (playerData.shirtAccent) {
       const accent = new THREE.Mesh(
         new THREE.BoxGeometry(0.14, 0.10, 0.226),
@@ -160,7 +160,7 @@ export class PlayerRig {
     hairCap.rotation.x = -0.18;
     this.headGroup.add(hairCap);
 
-    // Ponytail for female players (小柔, 瓊兒)
+    // Ponytail for female players
     if (playerData.ponytail) {
       const tail = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.20, 10), hairMat);
       tail.position.set(0, 0.12, -0.15);
@@ -242,7 +242,7 @@ export class PlayerRig {
       if ((playerData.kneePadLeft && side === 1) || (playerData.kneePadRight && side === -1)) {
         const pad = new THREE.Mesh(
           new THREE.CylinderGeometry(0.062, 0.058, 0.11, 12),
-          new THREE.MeshStandardMaterial({ color: playerData.id === 'peihua' ? 0x94a3b8 : 0x161920, roughness: 0.7 })
+          new THREE.MeshStandardMaterial({ color: playerData.kneePadLightGray ? 0x94a3b8 : 0x161920, roughness: 0.7 })
         );
         pad.position.y = -0.02;
         knee.add(pad);

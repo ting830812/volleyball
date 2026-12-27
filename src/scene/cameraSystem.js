@@ -76,7 +76,7 @@ export class CameraSystem {
     };
 
     this.mode = 'free'; // 'free' | 'follow_ball' | 'player_pov'
-    this.povPlayerId = 'andy';
+    this.povPlayerId = 'player_a';
     this.povStyle = 'first_person'; // 'first_person' | 'third_person'
     this.povLockBall = true;
 

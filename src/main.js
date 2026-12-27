@@ -10,6 +10,7 @@ import { createCourt } from './scene/court.js';
 import { PlayerRig } from './scene/playerRig.js';
 import { BallSystem } from './scene/ballSystem.js';
 import { CameraSystem } from './scene/cameraSystem.js';
+import { StatsView } from './ui/statsView.js';
 
 // ===== 1. THREE.JS SCENE SETUP =====
 const container = document.getElementById('canvas-container');
@@ -115,6 +116,48 @@ const elTogglePanelBtn = document.getElementById('toggle-panel-btn');
 const elReopenPanelBtn = document.getElementById('reopen-panel-btn');
 const elMobilePanelBtn = document.getElementById('mobile-panel-btn');
 const elDrawerBackdrop = document.getElementById('drawer-backdrop');
+const elOpenStatsBtn = document.getElementById('open-stats-btn');
+const elStatsPage = document.getElementById('stats-page');
+
+let isStatsViewOpen = false;
+let wasPlayingBeforeStats = true;
+
+const statsView = new StatsView(elStatsPage, {
+  onBackToReplay: () => setStatsViewOpen(false),
+  onJumpToReplay: (setKey, rallyNum) => {
+    setStatsViewOpen(false);
+    if (activeSet.key !== setKey) {
+      loadSet(setKey, Math.max(0, rallyNum - 1));
+    } else {
+      loadRally(Math.max(0, rallyNum - 1), true);
+    }
+    populateDateAndSetSelectors();
+  },
+});
+
+function setStatsViewOpen(open, pushHash = true) {
+  isStatsViewOpen = open;
+  if (open) {
+    wasPlayingBeforeStats = state.isPlaying;
+    setPlaying(false);
+    statsView.mount();
+    elStatsPage.classList.remove('hidden');
+    if (pushHash && window.location.hash !== '#stats') {
+      window.location.hash = 'stats';
+    }
+  } else {
+    elStatsPage.classList.add('hidden');
+    if (pushHash && window.location.hash === '#stats') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    if (wasPlayingBeforeStats) setPlaying(true);
+  }
+}
+
+elOpenStatsBtn.addEventListener('click', () => setStatsViewOpen(true));
+window.addEventListener('hashchange', () => {
+  setStatsViewOpen(window.location.hash === '#stats', false);
+});
 
 const isMobileLayout = () => window.innerWidth <= 860;
 
@@ -801,6 +844,9 @@ setSidePanelOpen(!isMobileLayout());
 populateDateAndSetSelectors();
 populateRallySelector();
 loadRally(0, true);
+if (window.location.hash === '#stats') {
+  setStatsViewOpen(true, false);
+}
 
 let lastTimestamp = performance.now();
 
@@ -808,6 +854,9 @@ function animate(now) {
   requestAnimationFrame(animate);
   const rawDt = Math.min(0.05, (now - lastTimestamp) / 1000);
   lastTimestamp = now;
+
+  // Pause 3D rendering while browsing the Stats Report page to save battery/CPU
+  if (isStatsViewOpen) return;
 
   if (state.isPlaying && !state.isScrubbing) {
     state.t += rawDt * state.speed;
