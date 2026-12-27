@@ -197,6 +197,26 @@ export class StatsView {
           </section>
         </div>
       </div>
+
+      <!-- Inline Embedded Video Clip Lightbox Modal -->
+      <div class="clip-modal-backdrop hidden" id="clip-modal-backdrop">
+        <div class="clip-modal glass" id="clip-modal">
+          <div class="clip-modal-head">
+            <div class="clip-modal-title-wrap">
+              <span class="clip-modal-title" id="clip-modal-title">🎬 實戰原片</span>
+              <span class="clip-modal-sub" id="clip-modal-sub"></span>
+            </div>
+            <button class="icon-btn" id="clip-modal-close" title="關閉影片">✕</button>
+          </div>
+          <div class="clip-modal-video-wrap">
+            <video id="stats-modal-video" controls playsinline preload="metadata"></video>
+          </div>
+          <div class="clip-modal-foot">
+            <span class="clip-modal-note" id="clip-modal-note"></span>
+            <button class="replay-jump-btn" id="clip-modal-jump-3d">▶ 切換觀看 3D 軌跡</button>
+          </div>
+        </div>
+      </div>
     `;
 
     this.elPlayerSelect = this.root.querySelector('#stats-player-select');
@@ -204,6 +224,30 @@ export class StatsView {
     this.elDetailContainer = this.root.querySelector('#stats-player-detail');
     this.elLeaderboardBody = this.root.querySelector('#stats-leaderboard-body');
     this.elHofGrid = this.root.querySelector('#stats-hof-grid');
+
+    this.elClipBackdrop = this.root.querySelector('#clip-modal-backdrop');
+    this.elClipTitle = this.root.querySelector('#clip-modal-title');
+    this.elClipSub = this.root.querySelector('#clip-modal-sub');
+    this.elClipNote = this.root.querySelector('#clip-modal-note');
+    this.elClipVideo = this.root.querySelector('#stats-modal-video');
+    this.elClipJump3d = this.root.querySelector('#clip-modal-jump-3d');
+    this.activeModalTarget = null;
+
+    this.root.querySelector('#clip-modal-close').addEventListener('click', () => this.closeVideoModal());
+    this.elClipBackdrop.addEventListener('click', (e) => {
+      if (e.target === this.elClipBackdrop) this.closeVideoModal();
+    });
+    this.elClipJump3d.addEventListener('click', () => {
+      if (!this.activeModalTarget) return;
+      const { setKey, rallyNum } = this.activeModalTarget;
+      this.closeVideoModal();
+      if (this.onJumpToReplay) this.onJumpToReplay(setKey, rallyNum);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.elClipBackdrop && !this.elClipBackdrop.classList.contains('hidden')) {
+        this.closeVideoModal();
+      }
+    });
 
     this.root.querySelector('#stats-back-btn').addEventListener('click', () => {
       if (this.onBackToReplay) this.onBackToReplay();
@@ -227,6 +271,25 @@ export class StatsView {
         this.renderLeaderboard();
       });
     });
+  }
+
+  openVideoModal(ev) {
+    if (!this.elClipBackdrop || !ev?.clipUrl) return;
+    const meta = EVENT_META[ev.code] || { label: ev.code };
+    this.activeModalTarget = { setKey: ev.setKey, rallyNum: ev.rallyNum };
+    this.elClipTitle.textContent = `🎬 ${ev.dateLabel} · Set ${ev.setNum} · 第 ${ev.rallyNum} 球`;
+    this.elClipSub.textContent = `${meta.label} (${fmtSigned(ev.delta)}) · 比分 ${ev.scoreAfter}`;
+    this.elClipNote.textContent = ev.note || ev.pbp || '';
+    this.elClipVideo.src = ev.clipUrl;
+    this.elClipVideo.load();
+    this.elClipBackdrop.classList.remove('hidden');
+    this.elClipVideo.play().catch(() => {});
+  }
+
+  closeVideoModal() {
+    if (!this.elClipBackdrop) return;
+    this.elClipVideo.pause();
+    this.elClipBackdrop.classList.add('hidden');
   }
 
   updateSortHeaders() {
@@ -491,7 +554,7 @@ export class StatsView {
             filteredEvents.length === 0
               ? '<div class="ledger-empty">目前篩選條件下沒有符合的得失分紀錄。</div>'
               : filteredEvents
-                  .map((ev) => {
+                  .map((ev, idx) => {
                     const meta = EVENT_META[ev.code] || { label: ev.code };
                     const isPos = ev.delta > 0;
                     return `
@@ -511,8 +574,12 @@ export class StatsView {
                               title="跳轉到 3D 動畫重播這一球"
                             >▶ 3D 重播</button>
                             ${
-                              ev.youtubeUrl
-                                ? `<a class="yt-btn" href="${ev.youtubeUrl}" target="_blank" rel="noopener">原片 ↗</a>`
+                              ev.clipUrl
+                                ? `<button
+                                     class="video-jump-btn"
+                                     data-ev-idx="${idx}"
+                                     title="直接在網頁播放本球實戰原片片段"
+                                   >🎬 看原片</button>`
                                 : ''
                             }
                           </div>
@@ -578,6 +645,14 @@ export class StatsView {
         if (this.onJumpToReplay) {
           this.onJumpToReplay(setKey, rallyNum);
         }
+      });
+    });
+
+    // Bind "🎬 看原片" inline clip lightbox buttons
+    this.elDetailContainer.querySelectorAll('.video-jump-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ev = filteredEvents[Number(btn.dataset.evIdx)];
+        if (ev) this.openVideoModal(ev);
       });
     });
   }

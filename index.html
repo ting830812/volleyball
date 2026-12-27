@@ -29,20 +29,12 @@
           <button class="mobile-panel-btn" id="mobile-panel-btn" title="開啟視角與逐球面板">☰ 視角</button>
         </div>
 
-        <!-- Row 2: Rally Selector + YouTube Link -->
+        <!-- Row 2: Rally Selector + Embedded Clip Toggle -->
         <div class="sb-rally-row">
           <button class="nav-mini-btn" id="btn-prev-rally" title="上一球 ([)">◀</button>
           <select id="select-rally" class="hud-select rally-select" title="選擇球號"></select>
           <button class="nav-mini-btn" id="btn-next-rally" title="下一球 (])">▶</button>
-          <a
-            id="yt-link"
-            class="yt-btn"
-            href="#"
-            target="_blank"
-            rel="noopener"
-            title="開啟原片對應時間點"
-            >原片 ↗</a
-          >
+          <button class="video-toggle-btn" id="btn-toggle-video" title="內嵌播放本球實戰原片片段">🎬 原片</button>
         </div>
 
         <!-- Row 3: Live Score & Match Clock -->
@@ -69,6 +61,20 @@
         <span class="pov-dot"></span>
         <span id="pov-badge-text">正在觀看球員視角</span>
         <button id="pov-exit-btn" class="mini-btn" title="回到自由視角">退出視角</button>
+      </div>
+
+      <!-- Embedded Real-Video PiP Player (plays pre-cut local MP4 clip for active rally) -->
+      <div class="video-pip glass hidden" id="video-pip">
+        <div class="video-pip-header">
+          <span class="video-pip-title" id="video-pip-title">🎬 實戰原片</span>
+          <div class="video-pip-actions">
+            <button class="icon-btn" id="video-pip-size-btn" title="放大 / 縮小影片視窗">⤢</button>
+            <button class="icon-btn" id="video-pip-close-btn" title="關閉影片">✕</button>
+          </div>
+        </div>
+        <div class="video-pip-body">
+          <video id="pip-video" controls playsinline preload="metadata"></video>
+        </div>
       </div>
 
       <!-- Mobile Drawer Backdrop -->

@@ -92,7 +92,50 @@ const elSelectSet = document.getElementById('select-set');
 const elSelectRally = document.getElementById('select-rally');
 const elBtnPrevRally = document.getElementById('btn-prev-rally');
 const elBtnNextRally = document.getElementById('btn-next-rally');
-const elYtLink = document.getElementById('yt-link');
+const elBtnToggleVideo = document.getElementById('btn-toggle-video');
+const elVideoPip = document.getElementById('video-pip');
+const elVideoPipTitle = document.getElementById('video-pip-title');
+const elVideoPipSizeBtn = document.getElementById('video-pip-size-btn');
+const elVideoPipCloseBtn = document.getElementById('video-pip-close-btn');
+const elPipVideo = document.getElementById('pip-video');
+
+let isVideoPipOpen = false;
+
+function syncPipVideoSource(autoPlay = false) {
+  if (!rally) return;
+  const clipSrc = rally.clipUrl || '';
+  elVideoPipTitle.textContent = `🎬 實戰原片 · ${activeSet.dateLabel} Set ${activeSet.setNumber} 第 ${rally.id} 球`;
+  if (!isVideoPipOpen) return;
+  if (elPipVideo.dataset.clipSrc !== clipSrc) {
+    elPipVideo.dataset.clipSrc = clipSrc;
+    elPipVideo.src = clipSrc;
+    elPipVideo.load();
+  }
+  elPipVideo.playbackRate = state.speed;
+  if (autoPlay && clipSrc) {
+    elPipVideo.currentTime = 0;
+    elPipVideo.play().catch(() => {});
+  }
+}
+
+function setVideoPipOpen(open) {
+  isVideoPipOpen = open;
+  elVideoPip.classList.toggle('hidden', !open);
+  elBtnToggleVideo.classList.toggle('active', open);
+  if (open) {
+    syncPipVideoSource(true);
+  } else {
+    elPipVideo.pause();
+  }
+}
+
+elBtnToggleVideo.addEventListener('click', () => setVideoPipOpen(!isVideoPipOpen));
+elVideoPipCloseBtn.addEventListener('click', () => setVideoPipOpen(false));
+elVideoPipSizeBtn.addEventListener('click', () => {
+  const expanded = elVideoPip.classList.toggle('expanded');
+  elVideoPipSizeBtn.textContent = expanded ? '⤡' : '⤢';
+  elVideoPipSizeBtn.title = expanded ? '縮小影片視窗' : '放大影片視窗';
+});
 
 const elClock = document.getElementById('match-clock');
 const elNameLeft = document.getElementById('name-left');
@@ -140,12 +183,14 @@ function setStatsViewOpen(open, pushHash = true) {
   if (open) {
     wasPlayingBeforeStats = state.isPlaying;
     setPlaying(false);
+    if (isVideoPipOpen) elPipVideo.pause();
     statsView.mount();
     elStatsPage.classList.remove('hidden');
     if (pushHash && window.location.hash !== '#stats') {
       window.location.hash = 'stats';
     }
   } else {
+    statsView.closeVideoModal();
     elStatsPage.classList.add('hidden');
     if (pushHash && window.location.hash === '#stats') {
       history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -429,10 +474,9 @@ function loadRally(rallyIdx, autoPlay = true) {
   rally = activeSet.rallies[currentRallyIndex];
 
   elSelectRally.value = String(currentRallyIndex);
-  elYtLink.href = rally.youtubeUrl || '#';
-  elYtLink.textContent = `原片 ↗`;
   elTimeEnd.textContent = formatMatchTime(rally, rally.duration);
   elSetTlPos.textContent = `第 ${rally.id} / ${activeSet.rallies.length} 球`;
+  syncPipVideoSource(isVideoPipOpen);
 
   ballSystem.setRally(rally);
   buildRosterForCurrentRally();
@@ -682,6 +726,7 @@ elBtnLoop.addEventListener('click', () => {
 document.querySelectorAll('#speed-group .speed-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.speed = parseFloat(btn.dataset.speed);
+    if (isVideoPipOpen) elPipVideo.playbackRate = state.speed;
     document.querySelectorAll('#speed-group .speed-btn').forEach((b) => {
       b.classList.toggle('active', b === btn);
     });
