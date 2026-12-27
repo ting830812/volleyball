@@ -45,6 +45,22 @@ function signClass(val) {
   return 'zero';
 }
 
+function isIOSDevice() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function supportsIosFileShare() {
+  if (!isIOSDevice() || !navigator.share || !navigator.canShare) return false;
+  try {
+    const dummy = new File([new Uint8Array(1)], 'clip.mp4', { type: 'video/mp4' });
+    return navigator.canShare({ files: [dummy] });
+  } catch {
+    return false;
+  }
+}
+
 export class StatsView {
   constructor(rootEl, { onJumpToReplay, onBackToReplay }) {
     this.root = rootEl;
@@ -365,6 +381,14 @@ export class StatsView {
     this.elClipVideo = this.root.querySelector('#stats-modal-video');
     this.elClipDownload = this.root.querySelector('#clip-modal-download');
     this.activeModalEvent = null;
+    this.useIosShare = supportsIosFileShare();
+    this.prefetchedClip = null;
+    this.prefetchPromise = null;
+
+    if (this.useIosShare) {
+      this.elClipDownload.textContent = '📤 存到相簿 / 分享';
+      this.elClipDownload.title = '開啟 iPhone 系統分享選單，點選「儲存影片」即可存入相簿或直接傳 LINE';
+    }
 
     this.elRulesBackdrop = this.root.querySelector('#rules-modal-backdrop');
 
@@ -425,6 +449,32 @@ export class StatsView {
     this.elRulesBackdrop.classList.add('hidden');
   }
 
+  _clipFilename(ev) {
+    return `${ev.date}_S${String(ev.setNum).padStart(2, '0')}_R${String(ev.rallyNum).padStart(2, '0')}.mp4`;
+  }
+
+  _prefetchClipFile(ev) {
+    if (!ev?.clipUrl) return null;
+    if (this.prefetchedClip?.clipUrl === ev.clipUrl && this.prefetchedClip.file) {
+      return Promise.resolve(this.prefetchedClip.file);
+    }
+    const clipUrl = ev.clipUrl;
+    const filename = this._clipFilename(ev);
+    const p = fetch(clipUrl)
+      .then((resp) => {
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        return resp.blob();
+      })
+      .then((blob) => {
+        const file = new File([blob], filename, { type: 'video/mp4' });
+        this.prefetchedClip = { clipUrl, file };
+        return file;
+      })
+      .catch(() => null);
+    this.prefetchPromise = p;
+    return p;
+  }
+
   openVideoModal(ev) {
     if (!this.elClipBackdrop || !ev?.clipUrl) return;
     const meta = EVENT_META[ev.code] || { label: ev.code };
@@ -436,6 +486,11 @@ export class StatsView {
     this.elClipVideo.load();
     this.elClipBackdrop.classList.remove('hidden');
     this.elClipVideo.play().catch(() => {});
+
+    // Pre-fetch the small MP4 blob immediately on iOS so navigator.share fires synchronously inside user gesture!
+    if (this.useIosShare) {
+      this._prefetchClipFile(ev);
+    }
   }
 
   closeVideoModal() {
@@ -447,9 +502,38 @@ export class StatsView {
   async downloadActiveClip() {
     const ev = this.activeModalEvent;
     if (!ev?.clipUrl) return;
-    const filename = `${ev.date}_S${String(ev.setNum).padStart(2, '0')}_R${String(ev.rallyNum).padStart(2, '0')}.mp4`;
+    const filename = this._clipFilename(ev);
     const btn = this.elClipDownload;
-    const origText = btn.textContent;
+    const origText = this.useIosShare ? '📤 存到相簿 / 分享' : '⬇ 下載影片';
+
+    // On iPhone / iPad with Web Share File API: open native iOS Share Sheet ("儲存影片" saves straight to Photos!)
+    if (this.useIosShare) {
+      // Fast synchronous path if clip was already prefetched while watching
+      if (this.prefetchedClip?.clipUrl === ev.clipUrl && this.prefetchedClip.file) {
+        try {
+          await navigator.share({ files: [this.prefetchedClip.file], title: filename });
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return; // user closed Share Sheet
+        }
+      } else {
+        btn.disabled = true;
+        btn.textContent = '⏳ 準備影片中...';
+        const file = await (this.prefetchPromise || this._prefetchClipFile(ev));
+        btn.disabled = false;
+        btn.textContent = origText;
+        if (file) {
+          try {
+            await navigator.share({ files: [file], title: filename });
+            return;
+          } catch (err) {
+            if (err?.name === 'AbortError') return;
+          }
+        }
+      }
+    }
+
+    // Standard direct file download (Desktop, Android, or fallback if iOS WebView blocks share)
     btn.disabled = true;
     btn.textContent = '⏳ 下載中...';
     try {
@@ -465,7 +549,6 @@ export class StatsView {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
     } catch {
-      // Fallback direct link download
       const a = document.createElement('a');
       a.href = ev.clipUrl;
       a.download = filename;
