@@ -77,6 +77,15 @@ export class StatsView {
     this.filterSign = 'all';
     this.filterCode = 'all';
 
+    // Assign a stable unique ID to every scoring event so we can track watched / last-viewed rows
+    this.data.players.forEach((p) => {
+      p.events.forEach((ev, idx) => {
+        ev._uid = `${p.id}#${idx}`;
+      });
+    });
+    this.lastViewedEventUid = null;
+    this.watchedEventUids = new Set();
+
     this.rendered = false;
   }
 
@@ -472,8 +481,55 @@ export class StatsView {
     return p;
   }
 
+  _markEventViewed(ev, { watchedClip = false } = {}) {
+    if (!ev?._uid) return;
+    this.lastViewedEventUid = ev._uid;
+    if (watchedClip) {
+      this.watchedEventUids.add(ev._uid);
+    }
+
+    if (!this.elDetailContainer) return;
+    this.elDetailContainer.querySelectorAll('.ledger-row').forEach((row) => {
+      const uid = row.dataset.evUid;
+      const isLast = uid === this.lastViewedEventUid;
+      const isWatched = this.watchedEventUids.has(uid);
+
+      row.classList.toggle('is-last-viewed', isLast);
+      row.classList.toggle('is-watched', isWatched && !isLast);
+      row.classList.remove('just-returned');
+
+      const meta = row.querySelector('.ledger-left-meta');
+      if (meta) {
+        let badge = meta.querySelector('.ledger-viewed-badge');
+        if (isLast) {
+          if (!badge) {
+            badge = document.createElement('span');
+            meta.appendChild(badge);
+          }
+          badge.className = 'ledger-viewed-badge last';
+          badge.textContent = '👁 剛看過';
+        } else if (isWatched) {
+          if (!badge) {
+            badge = document.createElement('span');
+            meta.appendChild(badge);
+          }
+          badge.className = 'ledger-viewed-badge done';
+          badge.textContent = '✓ 已看';
+        } else if (badge) {
+          badge.remove();
+        }
+      }
+
+      const clipBtn = row.querySelector('.video-jump-btn');
+      if (clipBtn) {
+        clipBtn.classList.toggle('watched', isWatched);
+      }
+    });
+  }
+
   openVideoModal(ev) {
     if (!this.elClipBackdrop || !ev?.clipUrl) return;
+    this._markEventViewed(ev, { watchedClip: true });
     const meta = EVENT_META[ev.code] || { label: ev.code };
     this.activeModalEvent = ev;
     this.elClipTitle.textContent = `🎬 ${ev.dateLabel} · Set ${ev.setNum} · 第 ${ev.rallyNum} 球`;
@@ -494,6 +550,20 @@ export class StatsView {
     if (!this.elClipBackdrop) return;
     this.elClipVideo.pause();
     this.elClipBackdrop.classList.add('hidden');
+
+    // Pulse the row the user just came back from so they never lose their place
+    if (this.elDetailContainer && this.lastViewedEventUid) {
+      const row = this.elDetailContainer.querySelector('.ledger-row.is-last-viewed');
+      if (row) {
+        row.classList.remove('just-returned');
+        void row.offsetWidth;
+        row.classList.add('just-returned');
+        const rect = row.getBoundingClientRect();
+        if (rect.top < 80 || rect.bottom > window.innerHeight - 20) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+    }
   }
 
   async downloadActiveClip() {
@@ -774,18 +844,28 @@ export class StatsView {
                   .map((ev, idx) => {
                     const meta = EVENT_META[ev.code] || { label: ev.code };
                     const isPos = ev.delta > 0;
+                    const isLast = ev._uid === this.lastViewedEventUid;
+                    const isWatched = this.watchedEventUids.has(ev._uid);
+                    const stateCls = isLast ? 'is-last-viewed' : isWatched ? 'is-watched' : '';
+                    const viewedBadge = isLast
+                      ? '<span class="ledger-viewed-badge last">👁 剛看過</span>'
+                      : isWatched
+                        ? '<span class="ledger-viewed-badge done">✓ 已看</span>'
+                        : '';
                     return `
-                      <div class="ledger-row ${isPos ? 'pos' : 'neg'}">
+                      <div class="ledger-row ${isPos ? 'pos' : 'neg'} ${stateCls}" data-ev-uid="${ev._uid}">
                         <div class="ledger-row-top">
                           <div class="ledger-left-meta">
                             <span class="ledger-match-badge">${ev.dateLabel} · Set ${ev.setNum} · 第 ${ev.rallyNum} 球</span>
                             <span class="ledger-time">${ev.serveTime} · 比分 ${ev.scoreAfter} (${ev.winner}勝)</span>
                             <span class="ledger-code-badge ${isPos ? 'pos' : 'neg'}">${meta.label}</span>
                             <span class="ledger-delta ${isPos ? 'pos' : 'neg'}">${fmtSigned(ev.delta)}</span>
+                            ${viewedBadge}
                           </div>
                           <div class="ledger-actions">
                             <button
                               class="replay-jump-btn"
+                              data-ev-idx="${idx}"
                               data-set-key="${ev.setKey}"
                               data-rally-num="${ev.rallyNum}"
                               title="跳轉到 3D 動畫重播這一球"
@@ -793,7 +873,7 @@ export class StatsView {
                             ${
                               ev.clipUrl
                                 ? `<button
-                                     class="video-jump-btn"
+                                     class="video-jump-btn ${isWatched ? 'watched' : ''}"
                                      data-ev-idx="${idx}"
                                      title="直接在網頁播放本球實戰原片片段"
                                    >🎬 看原片</button>`
@@ -839,6 +919,8 @@ export class StatsView {
 
     this.elDetailContainer.querySelectorAll('.replay-jump-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
+        const ev = filteredEvents[Number(btn.dataset.evIdx)];
+        if (ev) this._markEventViewed(ev, { watchedClip: false });
         const setKey = btn.dataset.setKey;
         const rallyNum = Number(btn.dataset.rallyNum);
         if (this.onJumpToReplay) {

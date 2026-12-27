@@ -2086,6 +2086,7 @@ body,
   display: flex;
   flex-direction: column;
   gap: 5px;
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease;
 }
 
 .ledger-row.pos {
@@ -2094,6 +2095,57 @@ body,
 
 .ledger-row.neg {
   border-left: 3px solid #fb7185;
+}
+
+.ledger-row.is-watched {
+  background: rgba(15, 23, 42, 0.36);
+  border-color: rgba(148, 163, 184, 0.12);
+}
+
+.ledger-row.is-last-viewed {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.16), rgba(15, 23, 42, 0.82));
+  border: 1.5px solid rgba(250, 204, 21, 0.82);
+  border-left-width: 4px;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.26);
+}
+
+@keyframes ledgerReturnPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.78), 0 0 26px rgba(250, 204, 21, 0.45);
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.32), rgba(15, 23, 42, 0.88));
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(250, 204, 21, 0), 0 0 18px rgba(250, 204, 21, 0.26);
+    background: linear-gradient(135deg, rgba(250, 204, 21, 0.16), rgba(15, 23, 42, 0.82));
+  }
+}
+
+.ledger-row.just-returned {
+  animation: ledgerReturnPulse 1.2s ease-out;
+}
+
+.ledger-viewed-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+
+.ledger-viewed-badge.last {
+  background: rgba(250, 204, 21, 0.24);
+  color: #fef08a;
+  border: 1px solid rgba(250, 204, 21, 0.65);
+}
+
+.ledger-viewed-badge.done {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+.video-jump-btn.watched {
+  opacity: 0.78;
 }
 
 .ledger-row-top {
