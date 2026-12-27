@@ -119,13 +119,10 @@ export class StatsView {
         </div>
         <div class="stats-topbar-right">
           <label class="stats-quick-pick">
-            <span>快速查詢球員</span>
-            <select id="stats-player-select" class="hud-select">
+            <span class="quick-pick-label">🔍 查詢球員</span>
+            <select id="stats-player-select" class="quick-pick-select">
               ${d.players
-                .map(
-                  (p) =>
-                    `<option value="${p.id}">#${p.rank} ${p.name}（累計總分 ${fmtSigned(p.advancedScore)}｜${p.effectiveSets}局）</option>`
-                )
+                .map((p) => `<option value="${p.id}">#${p.rank} ${p.name}</option>`)
                 .join('')}
             </select>
           </label>
@@ -657,11 +654,10 @@ export class StatsView {
     const p = this.data.players.find((x) => x.id === this.selectedPlayerId);
     if (!p) return;
 
+    const hasFilter = this.filterDate !== 'all' || this.filterSet !== 'all' || this.filterCode !== 'all';
     const filteredEvents = p.events.filter((ev) => {
       if (this.filterDate !== 'all' && ev.date !== this.filterDate) return false;
       if (this.filterSet !== 'all' && String(ev.setNum) !== this.filterSet) return false;
-      if (this.filterSign === 'pos' && ev.delta <= 0) return false;
-      if (this.filterSign === 'neg' && ev.delta >= 0) return false;
       if (this.filterCode !== 'all' && ev.code !== this.filterCode) return false;
       return true;
     });
@@ -669,15 +665,6 @@ export class StatsView {
     const sumAll = filteredEvents.reduce((acc, e) => acc + e.delta, 0);
     const sumPos = filteredEvents.filter((e) => e.delta > 0).reduce((acc, e) => acc + e.delta, 0);
     const sumNeg = filteredEvents.filter((e) => e.delta < 0).reduce((acc, e) => acc + e.delta, 0);
-
-    const datesPlayed = Array.from(new Set(p.bySet.map((s) => s.date)));
-    const setsAvailable = Array.from(
-      new Set(
-        p.bySet
-          .filter((s) => this.filterDate === 'all' || s.date === this.filterDate)
-          .map((s) => s.setNum)
-      )
-    ).sort((a, b) => a - b);
 
     this.elDetailContainer.innerHTML = `
       <!-- Player Header -->
@@ -768,46 +755,15 @@ export class StatsView {
         </div>
       </div>
 
-      <!-- Rally-by-Rally Event Ledger -->
+      <!-- Rally-by-Rally Event Ledger (single unified page scroll, no redundant dropdown filter bar) -->
       <div class="detail-subblock">
         <div class="ledger-toolbar">
-          <div class="ledger-filters">
-            <select id="f-date" class="hud-select">
-              <option value="all">全部日期</option>
-              ${datesPlayed
-                .map((dt) => {
-                  const lbl = `${Number(dt.split('-')[1])}/${Number(dt.split('-')[2])}`;
-                  return `<option value="${dt}" ${this.filterDate === dt ? 'selected' : ''}>${lbl} (${dt})</option>`;
-                })
-                .join('')}
-            </select>
-            <select id="f-set" class="hud-select">
-              <option value="all">全部局數</option>
-              ${setsAvailable
-                .map((sn) => `<option value="${sn}" ${this.filterSet === String(sn) ? 'selected' : ''}>Set ${sn}</option>`)
-                .join('')}
-            </select>
-            <select id="f-sign" class="hud-select">
-              <option value="all" ${this.filterSign === 'all' ? 'selected' : ''}>全部得失分</option>
-              <option value="pos" ${this.filterSign === 'pos' ? 'selected' : ''}>僅看正分 (+)</option>
-              <option value="neg" ${this.filterSign === 'neg' ? 'selected' : ''}>僅看扣分 (-)</option>
-            </select>
-            <select id="f-code" class="hud-select">
-              <option value="all">全部事件類型</option>
-              ${BREAKDOWN_ORDER.filter((c) => (p.breakdown[c] || 0) > 0)
-                .map(
-                  (c) =>
-                    `<option value="${c}" ${this.filterCode === c ? 'selected' : ''}>${EVENT_META[c].label} (${fmtSigned(EVENT_META[c].delta)})</option>`
-                )
-                .join('')}
-            </select>
-            <button class="chip-btn" id="f-reset">重置篩選</button>
-          </div>
           <div class="ledger-sum-pill">
             顯示 <strong>${filteredEvents.length}</strong> 筆事件 · 合計
             <strong class="${signClass(sumAll)}">${fmtSigned(sumAll)}</strong>
             <span class="sum-split">（正分 <span class="pos">${fmtSigned(sumPos)}</span> ／ 扣分 <span class="neg">${fmtSigned(sumNeg)}</span>）</span>
           </div>
+          ${hasFilter ? '<button class="chip-btn" id="f-reset">✕ 清除篩選</button>' : ''}
         </div>
 
         <div class="event-ledger-list" id="event-ledger-list">
@@ -870,30 +826,16 @@ export class StatsView {
       });
     });
 
-    this.elDetailContainer.querySelector('#f-date').addEventListener('change', (e) => {
-      this.filterDate = e.target.value;
-      this.filterSet = 'all';
-      this.renderPlayerDetail();
-    });
-    this.elDetailContainer.querySelector('#f-set').addEventListener('change', (e) => {
-      this.filterSet = e.target.value;
-      this.renderPlayerDetail();
-    });
-    this.elDetailContainer.querySelector('#f-sign').addEventListener('change', (e) => {
-      this.filterSign = e.target.value;
-      this.renderPlayerDetail();
-    });
-    this.elDetailContainer.querySelector('#f-code').addEventListener('change', (e) => {
-      this.filterCode = e.target.value;
-      this.renderPlayerDetail();
-    });
-    this.elDetailContainer.querySelector('#f-reset').addEventListener('click', () => {
-      this.filterDate = 'all';
-      this.filterSet = 'all';
-      this.filterSign = 'all';
-      this.filterCode = 'all';
-      this.renderPlayerDetail();
-    });
+    const resetBtn = this.elDetailContainer.querySelector('#f-reset');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        this.filterDate = 'all';
+        this.filterSet = 'all';
+        this.filterSign = 'all';
+        this.filterCode = 'all';
+        this.renderPlayerDetail();
+      });
+    }
 
     this.elDetailContainer.querySelectorAll('.replay-jump-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
