@@ -1,12 +1,12 @@
 // Interactive Season Stats Report & Player Attribution Query View
 // Lets users inspect all 20 anonymized players' totals, per-date/per-set splits,
-// 15-category breakdowns, and EVERY exact rally that produced each +1/+0.5/-0.5/-1 point,
-// with 1-click jump straight into that rally's 3D Replay!
+// 15-category breakdowns, scoring rules modal, and EVERY exact rally that produced
+// each +1/+0.5/-0.5/-1 point, with inline clip preview, MP4 download, and 3D Replay jump!
 
 import seasonStats from '../data/seasonStats.json';
 
 export const EVENT_META = {
-  serve_ace: { label: '發球 Ace', short: 'Ace', delta: 1.0, group: 'dead_pos' },
+  serve_ace: { label: '發球 ACE', short: 'Ace', delta: 1.0, group: 'dead_pos' },
   attack_kill: { label: '攻擊得分', short: '攻得', delta: 1.0, group: 'dead_pos' },
   block_kill: { label: '攔網封殺', short: '攔死', delta: 1.0, group: 'dead_pos' },
   serve_err: { label: '發球失誤', short: '發失', delta: -1.0, group: 'dead_neg' },
@@ -56,10 +56,9 @@ export class StatsView {
     this.sortKey = 'advancedScore';
     this.sortDir = 'desc';
 
-    // Per-player event log filters
     this.filterDate = 'all';
     this.filterSet = 'all';
-    this.filterSign = 'all'; // 'all' | 'pos' | 'neg'
+    this.filterSign = 'all';
     this.filterCode = 'all';
 
     this.rendered = false;
@@ -98,7 +97,7 @@ export class StatsView {
         <div class="stats-topbar-left">
           <button class="stats-back-btn" id="stats-back-btn">← 返回 3D 軌跡重播</button>
           <div class="stats-title-group">
-            <h1 class="stats-main-title">📊 系列賽戰績統計與得分明細查詢</h1>
+            <h1 class="stats-main-title">📊 全員統計結果與得分明細查詢</h1>
             <span class="stats-subtitle">11/26 · 12/03 · 12/10｜共 ${d.totalSets} 局 · ${d.totalRallies} 回合 · ${d.totalPlayers} 位球員（匿名代號 球員A–球員T）</span>
           </div>
         </div>
@@ -109,7 +108,7 @@ export class StatsView {
               ${d.players
                 .map(
                   (p) =>
-                    `<option value="${p.id}">#${p.rank} ${p.name}（進階 ${fmtSigned(p.advancedScore)}｜${p.effectiveSets}局）</option>`
+                    `<option value="${p.id}">#${p.rank} ${p.name}（累計總分 ${fmtSigned(p.advancedScore)}｜${p.effectiveSets}局）</option>`
                 )
                 .join('')}
             </select>
@@ -119,7 +118,7 @@ export class StatsView {
 
       <div class="stats-scroll-body">
         <div class="stats-container">
-          <!-- Season KPI Overview -->
+          <!-- Season KPI Overview (3 balanced cards) -->
           <section class="stats-kpi-grid">
             <div class="kpi-card glass">
               <div class="kpi-label">涵蓋賽事</div>
@@ -131,16 +130,14 @@ export class StatsView {
               <div class="kpi-val">${d.totalRallies} 球</div>
               <div class="kpi-sub">總比數 左 ${d.totalScoreLeft} : ${d.totalScoreRight} 右</div>
             </div>
-            <div class="kpi-card glass">
-              <div class="kpi-label">全系列累計 MVP</div>
-              <div class="kpi-val pos">${d.players[0].name} ${fmtSigned(d.players[0].advancedScore)}</div>
-              <div class="kpi-sub">${d.players[0].effectiveSets} 局 · 局均 ${fmtSigned(d.players[0].advPerSet, 2)}</div>
-            </div>
-            <div class="kpi-card glass">
-              <div class="kpi-label">計分規則說明</div>
-              <div class="kpi-val small">死球 ±1.0 ＋ 過程 ±0.5</div>
-              <div class="kpi-sub">省心版 = 死球 ±1.0 ＋ 助攻 +0.5</div>
-            </div>
+            <button type="button" class="kpi-card glass kpi-clickable" id="open-rules-btn" title="點擊查看完整統一計分標準">
+              <div class="kpi-label-row">
+                <span class="kpi-label">計分規則說明</span>
+                <span class="kpi-link-pill">查看詳細標準 ↗</span>
+              </div>
+              <div class="kpi-val small">死球事件 ±1.0 ＋ 過程事件 ±0.5</div>
+              <div class="kpi-sub">點擊檢視 15 項事件定義與判定一致性約定</div>
+            </button>
           </section>
 
           <!-- Selected Player Deep-Dive & Rally-by-Rally Attribution -->
@@ -166,10 +163,9 @@ export class StatsView {
                     <th data-sort="effectiveSets">局數</th>
                     <th data-sort="deadNet">死球淨分</th>
                     <th data-sort="procNet">過程淨分</th>
-                    <th data-sort="advancedScore" class="sort-active">進階累計 ▼</th>
-                    <th data-sort="advPerSet">進階局均</th>
+                    <th data-sort="advancedScore" class="sort-active">累計總分 ▼</th>
+                    <th data-sort="advPerSet">局均</th>
                     <th data-sort="advPer40r">每40球</th>
-                    <th data-sort="simpleScore">省心累計</th>
                     <th data-sort="attack_kill">攻得</th>
                     <th data-sort="block_kill">攔死</th>
                     <th data-sort="serve_ace">Ace</th>
@@ -213,7 +209,144 @@ export class StatsView {
           </div>
           <div class="clip-modal-foot">
             <span class="clip-modal-note" id="clip-modal-note"></span>
-            <button class="replay-jump-btn" id="clip-modal-jump-3d">▶ 切換觀看 3D 軌跡</button>
+            <button class="download-clip-btn" id="clip-modal-download" title="下載這一球的 MP4 影片">⬇ 下載影片</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scoring Rules Detail Popup Modal -->
+      <div class="clip-modal-backdrop hidden" id="rules-modal-backdrop">
+        <div class="rules-modal glass" id="rules-modal">
+          <div class="clip-modal-head">
+            <div class="clip-modal-title-wrap">
+              <span class="clip-modal-title">📘 統一計分標準說明</span>
+              <span class="clip-modal-sub">死球事件 ±1.0 ＋ 過程事件 ±0.5</span>
+            </div>
+            <button class="icon-btn" id="rules-modal-close" title="關閉視窗">✕</button>
+          </div>
+          <div class="rules-modal-body">
+            <div class="rules-section">
+              <h3 class="rules-section-title">1. 死球事件（±1.0，直接決定該分歸屬）</h3>
+              <div class="rules-table-wrap">
+                <table class="rules-table">
+                  <thead>
+                    <tr>
+                      <th>事件名稱</th>
+                      <th>分數</th>
+                      <th>定義與注意事項</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="rule-name">發球 ACE</td>
+                      <td><span class="rule-badge pos">+1.0</span></td>
+                      <td>發球直接得分（直接落地或對面接發噴掉）。<strong>正面對決兩邊都記</strong>：同時記對方接發者「接發失誤 (-1.0)」。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">發球失誤</td>
+                      <td><span class="rule-badge neg">-1.0</span></td>
+                      <td>發球掛網、出界或踩線犯規。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">攻擊得分</td>
+                      <td><span class="rule-badge pos">+1.0</span></td>
+                      <td>扣球／吊球／打手出界（touch out）／二次攻擊直接得分。<strong>重要</strong>：對方防守沒救到扣球／吊球一律記 0（不可記接發失誤）；攔網被借手出界亦記 0。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">攻擊失誤</td>
+                      <td><span class="rule-badge neg">-1.0</span></td>
+                      <td>攻擊掛網或直接出界（未觸對方攔網手）。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">攔網封殺</td>
+                      <td><span class="rule-badge pos">+1.0</span></td>
+                      <td>攔網直接攔死落地（含攔回極快令對方反射碰觸卻完全無法控制即失分）。<strong>正面對決兩邊都記</strong>：同時記對方攻擊手「攻擊被攔 (-1.0)」。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">攻擊被攔</td>
+                      <td><span class="rule-badge neg">-1.0</span></td>
+                      <td>攻擊遭對方攔網直接攔死落地（與「攔網封殺」成對）。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">接發失誤</td>
+                      <td><span class="rule-badge neg">-1.0</span></td>
+                      <td>接發球或接對方「嗆司球（free ball）」直接噴掉落地（含被發球 ACE）。<strong>絕對不可</strong>用在防對方扣球／吊球沒救到。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">舉球失誤</td>
+                      <td><span class="rule-badge neg">-1.0</span></td>
+                      <td>舉球直接舉過網被探頭打死、舉出界沒人碰得到、明顯連擊／持球，或網前第二觸處理失誤直接墜地。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">犯規失分</td>
+                      <td><span class="rule-badge neg">-1.0</span></td>
+                      <td>觸網、越中線、四擊、後排踩線等個人違例犯規。</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="rules-section">
+              <h3 class="rules-section-title">2. 過程事件（±0.5，影響回合品質未死球，或助攻）</h3>
+              <div class="rules-table-wrap">
+                <table class="rules-table">
+                  <thead>
+                    <tr>
+                      <th>事件名稱</th>
+                      <th>分數</th>
+                      <th>定義與注意事項</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="rule-name">助攻舉球</td>
+                      <td><span class="rule-badge pos">+0.5</span></td>
+                      <td>只要有「攻擊得分 (+1.0)」，自動給最後傳球／舉球給攻擊手的隊友 +0.5（直接打對方過網探頭球或無隊友傳球則無助攻）。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">發球破傳</td>
+                      <td><span class="rule-badge pos">+0.5</span></td>
+                      <td>發球破壞對方一傳（對方無法正常舉球，只能修正或直接送嗆司過網，未死球）。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">有效攔撐</td>
+                      <td><span class="rule-badge pos">+0.5</span></td>
+                      <td>有效攔網撐起（重扣／攻擊明顯減速彈高，讓己方後排輕鬆反擊或自救組織）。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">神救球</td>
+                      <td><span class="rule-badge pos">+0.5</span></td>
+                      <td>全速飛撲或貼地險救起對方重扣／險吊球，並成功延續回合。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">傳球不佳</td>
+                      <td><span class="rule-badge neg">-0.5</span></td>
+                      <td>① 接對方「嗆司球」沒到位（如只到三米線／過貼網／太偏）；或 ② 接「一般發球／一般球」噴歪或過貼網，害舉球員無法正常舉球只能修正送過網（未死球）。<strong>例外</strong>：接對方強力跳發／平快強發或重扣到三米線記 0。</td>
+                    </tr>
+                    <tr>
+                      <td class="rule-name">舉球不佳</td>
+                      <td><span class="rule-badge neg">-0.5</span></td>
+                      <td>球在三米線內、舉球員<strong>站穩出手</strong>，卻舉太短／太貼網／飄過網害攻擊手無法揮臂只能送嗆司過網。（若一傳已噴到三米線外、舉球是衝去救球才沒舉出去 → 接球者「傳球不佳 -0.5」、舉球 0；若接嗆司只到三米線且舉球站穩沒舉好 → 兩人各 -0.5）。</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="rules-section">
+              <h3 class="rules-section-title">3. 全場判定一致性約定</h3>
+              <div class="rules-callout-grid">
+                <div class="rules-callout">
+                  <div class="rules-callout-title">一般發球致一傳破壞（成對記分）</div>
+                  <p>若接發者把一般發球接歪／接過貼網，害己方無法正常舉球被迫送嗆司，統一成對記發球者 <strong>發球破傳 (+0.5)</strong> ＋ 接發者 <strong>傳球不佳 (-0.5)</strong>。</p>
+                </div>
+                <div class="rules-callout">
+                  <div class="rules-callout-title">強力發球致一傳退至三米線外（強發豁免）</div>
+                  <p>僅記發球者 <strong>發球破傳 (+0.5)</strong>，接發者依強發豁免<strong>記 0 分</strong>。</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -230,34 +363,43 @@ export class StatsView {
     this.elClipSub = this.root.querySelector('#clip-modal-sub');
     this.elClipNote = this.root.querySelector('#clip-modal-note');
     this.elClipVideo = this.root.querySelector('#stats-modal-video');
-    this.elClipJump3d = this.root.querySelector('#clip-modal-jump-3d');
-    this.activeModalTarget = null;
+    this.elClipDownload = this.root.querySelector('#clip-modal-download');
+    this.activeModalEvent = null;
+
+    this.elRulesBackdrop = this.root.querySelector('#rules-modal-backdrop');
+
+    this.root.querySelector('#stats-back-btn').addEventListener('click', () => {
+      if (this.onBackToReplay) this.onBackToReplay();
+    });
+
+    this.root.querySelector('#open-rules-btn').addEventListener('click', () => this.openRulesModal());
+    this.root.querySelector('#rules-modal-close').addEventListener('click', () => this.closeRulesModal());
+    this.elRulesBackdrop.addEventListener('click', (e) => {
+      if (e.target === this.elRulesBackdrop) this.closeRulesModal();
+    });
 
     this.root.querySelector('#clip-modal-close').addEventListener('click', () => this.closeVideoModal());
     this.elClipBackdrop.addEventListener('click', (e) => {
       if (e.target === this.elClipBackdrop) this.closeVideoModal();
     });
-    this.elClipJump3d.addEventListener('click', () => {
-      if (!this.activeModalTarget) return;
-      const { setKey, rallyNum } = this.activeModalTarget;
-      this.closeVideoModal();
-      if (this.onJumpToReplay) this.onJumpToReplay(setKey, rallyNum);
-    });
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.elClipBackdrop && !this.elClipBackdrop.classList.contains('hidden')) {
-        this.closeVideoModal();
-      }
-    });
 
-    this.root.querySelector('#stats-back-btn').addEventListener('click', () => {
-      if (this.onBackToReplay) this.onBackToReplay();
+    this.elClipDownload.addEventListener('click', () => this.downloadActiveClip());
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (this.elClipBackdrop && !this.elClipBackdrop.classList.contains('hidden')) {
+          this.closeVideoModal();
+        }
+        if (this.elRulesBackdrop && !this.elRulesBackdrop.classList.contains('hidden')) {
+          this.closeRulesModal();
+        }
+      }
     });
 
     this.elPlayerSelect.addEventListener('change', (e) => {
       this.selectPlayer(e.target.value, { scrollToDetail: true });
     });
 
-    // Sortable table headers
     this.root.querySelectorAll('#stats-leaderboard-table th[data-sort]').forEach((th) => {
       th.addEventListener('click', () => {
         const key = th.dataset.sort;
@@ -273,10 +415,20 @@ export class StatsView {
     });
   }
 
+  openRulesModal() {
+    if (!this.elRulesBackdrop) return;
+    this.elRulesBackdrop.classList.remove('hidden');
+  }
+
+  closeRulesModal() {
+    if (!this.elRulesBackdrop) return;
+    this.elRulesBackdrop.classList.add('hidden');
+  }
+
   openVideoModal(ev) {
     if (!this.elClipBackdrop || !ev?.clipUrl) return;
     const meta = EVENT_META[ev.code] || { label: ev.code };
-    this.activeModalTarget = { setKey: ev.setKey, rallyNum: ev.rallyNum };
+    this.activeModalEvent = ev;
     this.elClipTitle.textContent = `🎬 ${ev.dateLabel} · Set ${ev.setNum} · 第 ${ev.rallyNum} 球`;
     this.elClipSub.textContent = `${meta.label} (${fmtSigned(ev.delta)}) · 比分 ${ev.scoreAfter}`;
     this.elClipNote.textContent = ev.note || ev.pbp || '';
@@ -290,6 +442,40 @@ export class StatsView {
     if (!this.elClipBackdrop) return;
     this.elClipVideo.pause();
     this.elClipBackdrop.classList.add('hidden');
+  }
+
+  async downloadActiveClip() {
+    const ev = this.activeModalEvent;
+    if (!ev?.clipUrl) return;
+    const filename = `${ev.date}_S${String(ev.setNum).padStart(2, '0')}_R${String(ev.rallyNum).padStart(2, '0')}.mp4`;
+    const btn = this.elClipDownload;
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ 下載中...';
+    try {
+      const resp = await fetch(ev.clipUrl);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const blob = await resp.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+    } catch {
+      // Fallback direct link download
+      const a = document.createElement('a');
+      a.href = ev.clipUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
   }
 
   updateSortHeaders() {
@@ -337,7 +523,6 @@ export class StatsView {
             <td class="num bold ${signClass(p.advancedScore)}">${fmtSigned(p.advancedScore)}</td>
             <td class="num ${signClass(p.advPerSet)}">${fmtSigned(p.advPerSet, 2)}</td>
             <td class="num ${signClass(p.advPer40r)}">${fmtSigned(p.advPer40r, 2)}</td>
-            <td class="num ${signClass(p.simpleScore)}">${fmtSigned(p.simpleScore)}</td>
             <td class="num">${p.breakdown.attack_kill || '·'}</td>
             <td class="num">${p.breakdown.block_kill || '·'}</td>
             <td class="num">${p.breakdown.serve_ace || '·'}</td>
@@ -389,7 +574,6 @@ export class StatsView {
     const p = this.data.players.find((x) => x.id === this.selectedPlayerId);
     if (!p) return;
 
-    // Filter events according to active filters
     const filteredEvents = p.events.filter((ev) => {
       if (this.filterDate !== 'all' && ev.date !== this.filterDate) return false;
       if (this.filterSet !== 'all' && String(ev.setNum) !== this.filterSet) return false;
@@ -403,7 +587,6 @@ export class StatsView {
     const sumPos = filteredEvents.filter((e) => e.delta > 0).reduce((acc, e) => acc + e.delta, 0);
     const sumNeg = filteredEvents.filter((e) => e.delta < 0).reduce((acc, e) => acc + e.delta, 0);
 
-    // Distinct dates and sets played by this player
     const datesPlayed = Array.from(new Set(p.bySet.map((s) => s.date)));
     const setsAvailable = Array.from(
       new Set(
@@ -428,22 +611,17 @@ export class StatsView {
         </div>
       </div>
 
-      <!-- 6 Key Score Summary Cards -->
+      <!-- 4 Key Score Summary Cards -->
       <div class="detail-score-grid">
         <div class="dscore-box primary">
-          <span class="dscore-lbl">進階累計總分</span>
+          <span class="dscore-lbl">累計總分</span>
           <span class="dscore-val ${signClass(p.advancedScore)}">${fmtSigned(p.advancedScore)}</span>
           <span class="dscore-sub">全 ${p.events.length} 筆計分事件總和</span>
         </div>
         <div class="dscore-box">
-          <span class="dscore-lbl">進階局均</span>
+          <span class="dscore-lbl">局均</span>
           <span class="dscore-val ${signClass(p.advPerSet)}">${fmtSigned(p.advPerSet, 2)}</span>
           <span class="dscore-sub">每 40 球效率 ${fmtSigned(p.advPer40r, 2)}</span>
-        </div>
-        <div class="dscore-box">
-          <span class="dscore-lbl">省心累計</span>
-          <span class="dscore-val ${signClass(p.simpleScore)}">${fmtSigned(p.simpleScore)}</span>
-          <span class="dscore-sub">省心局均 ${fmtSigned(p.simPerSet, 2)}</span>
         </div>
         <div class="dscore-box">
           <span class="dscore-lbl">死球淨分 (±1.0)</span>
@@ -457,7 +635,7 @@ export class StatsView {
         </div>
       </div>
 
-      <!-- Per-Set Breakdown Pills (Click any set to filter!) -->
+      <!-- Per-Set Breakdown Pills -->
       <div class="detail-subblock">
         <div class="subblock-title">
           <span>各場次逐局得分表現</span>
@@ -481,7 +659,7 @@ export class StatsView {
         </div>
       </div>
 
-      <!-- 15-Category Breakdown Chips (Click any category to filter!) -->
+      <!-- 15-Category Breakdown Chips -->
       <div class="detail-subblock">
         <div class="subblock-title">
           <span>15 項技術細項拆解</span>
@@ -594,7 +772,6 @@ export class StatsView {
       </div>
     `;
 
-    // Bind per-set quick pills
     this.elDetailContainer.querySelectorAll('.set-pill-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.filterDate = btn.dataset.date;
@@ -603,7 +780,6 @@ export class StatsView {
       });
     });
 
-    // Bind breakdown chips
     this.elDetailContainer.querySelectorAll('.bd-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.filterCode = this.filterCode === btn.dataset.code ? 'all' : btn.dataset.code;
@@ -611,7 +787,6 @@ export class StatsView {
       });
     });
 
-    // Bind filter dropdowns
     this.elDetailContainer.querySelector('#f-date').addEventListener('change', (e) => {
       this.filterDate = e.target.value;
       this.filterSet = 'all';
@@ -637,7 +812,6 @@ export class StatsView {
       this.renderPlayerDetail();
     });
 
-    // Bind "▶ 3D 重播" jump buttons
     this.elDetailContainer.querySelectorAll('.replay-jump-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const setKey = btn.dataset.setKey;
@@ -648,7 +822,6 @@ export class StatsView {
       });
     });
 
-    // Bind "🎬 看原片" inline clip lightbox buttons
     this.elDetailContainer.querySelectorAll('.video-jump-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const ev = filteredEvents[Number(btn.dataset.evIdx)];

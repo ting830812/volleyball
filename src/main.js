@@ -93,6 +93,7 @@ const elSelectRally = document.getElementById('select-rally');
 const elBtnPrevRally = document.getElementById('btn-prev-rally');
 const elBtnNextRally = document.getElementById('btn-next-rally');
 const elBtnToggleVideo = document.getElementById('btn-toggle-video');
+const elYtLink = document.getElementById('yt-link');
 const elVideoPip = document.getElementById('video-pip');
 const elVideoPipTitle = document.getElementById('video-pip-title');
 const elVideoPipSizeBtn = document.getElementById('video-pip-size-btn');
@@ -100,22 +101,56 @@ const elVideoPipCloseBtn = document.getElementById('video-pip-close-btn');
 const elPipVideo = document.getElementById('pip-video');
 
 let isVideoPipOpen = false;
+let isSyncingVideo = false;
 
-function syncPipVideoSource(autoPlay = false) {
+function map3dToVideoTime(t3d) {
+  const vdur = elPipVideo.duration;
+  if (!isFinite(vdur) || vdur <= 0 || !rally || rally.duration <= 0) return Math.max(0, t3d);
+  return Math.max(0, Math.min(Math.max(0, vdur - 0.04), (t3d / rally.duration) * vdur));
+}
+
+function mapVideoTo3dTime(vt) {
+  const vdur = elPipVideo.duration;
+  if (!isFinite(vdur) || vdur <= 0 || !rally || rally.duration <= 0) return Math.max(0, vt);
+  return Math.max(0, Math.min(rally.duration, (vt / vdur) * rally.duration));
+}
+
+function alignPipVideoTo3d(shouldPlay) {
+  if (!isVideoPipOpen || !elPipVideo) return;
+  const apply = () => {
+    isSyncingVideo = true;
+    elPipVideo.playbackRate = state.speed;
+    elPipVideo.currentTime = map3dToVideoTime(state.t);
+    if (shouldPlay) {
+      elPipVideo.play().catch(() => {});
+    } else {
+      elPipVideo.pause();
+    }
+    setTimeout(() => {
+      isSyncingVideo = false;
+    }, 60);
+  };
+
+  if (elPipVideo.readyState >= 1) {
+    apply();
+  } else {
+    elPipVideo.addEventListener('loadedmetadata', apply, { once: true });
+  }
+}
+
+function syncPipVideoSource(shouldPlay) {
   if (!rally) return;
   const clipSrc = rally.clipUrl || '';
   elVideoPipTitle.textContent = `🎬 實戰原片 · ${activeSet.dateLabel} Set ${activeSet.setNumber} 第 ${rally.id} 球`;
   if (!isVideoPipOpen) return;
   if (elPipVideo.dataset.clipSrc !== clipSrc) {
+    isSyncingVideo = true;
     elPipVideo.dataset.clipSrc = clipSrc;
     elPipVideo.src = clipSrc;
     elPipVideo.load();
+    isSyncingVideo = false;
   }
-  elPipVideo.playbackRate = state.speed;
-  if (autoPlay && clipSrc) {
-    elPipVideo.currentTime = 0;
-    elPipVideo.play().catch(() => {});
-  }
+  alignPipVideoTo3d(shouldPlay);
 }
 
 function setVideoPipOpen(open) {
@@ -123,11 +158,58 @@ function setVideoPipOpen(open) {
   elVideoPip.classList.toggle('hidden', !open);
   elBtnToggleVideo.classList.toggle('active', open);
   if (open) {
-    syncPipVideoSource(true);
+    syncPipVideoSource(state.isPlaying);
   } else {
+    isSyncingVideo = true;
     elPipVideo.pause();
+    isSyncingVideo = false;
   }
 }
+
+// Bidirectional sync: controls on the <video> player also drive 3D animation!
+elPipVideo.addEventListener('play', () => {
+  if (isSyncingVideo || !isVideoPipOpen) return;
+  isSyncingVideo = true;
+  if (state.t >= rally.duration - 0.05) state.t = 0;
+  setPlaying(true, false);
+  isSyncingVideo = false;
+});
+
+elPipVideo.addEventListener('pause', () => {
+  if (isSyncingVideo || !isVideoPipOpen || state.isScrubbing) return;
+  // Ignore automatic pause fired right at 'ended'
+  if (isFinite(elPipVideo.duration) && elPipVideo.currentTime >= elPipVideo.duration - 0.08) return;
+  isSyncingVideo = true;
+  setPlaying(false, false);
+  isSyncingVideo = false;
+});
+
+elPipVideo.addEventListener('seeked', () => {
+  if (isSyncingVideo || !isVideoPipOpen || state.isScrubbing) return;
+  state.t = mapVideoTo3dTime(elPipVideo.currentTime);
+  updateSceneForTime(state.t, 0.016);
+});
+
+elPipVideo.addEventListener('timeupdate', () => {
+  if (isSyncingVideo || !isVideoPipOpen || state.isScrubbing) return;
+  if (elPipVideo.paused) {
+    state.t = mapVideoTo3dTime(elPipVideo.currentTime);
+    updateSceneForTime(state.t, 0.016);
+  }
+});
+
+elPipVideo.addEventListener('ended', () => {
+  if (!isVideoPipOpen) return;
+  if (state.endMode === 'auto_next' && currentRallyIndex < activeSet.rallies.length - 1) {
+    loadRally(currentRallyIndex + 1, true);
+  } else if (state.endMode === 'loop' || state.endMode === 'auto_next') {
+    state.t = 0;
+    alignPipVideoTo3d(true);
+  } else {
+    state.t = rally.duration;
+    setPlaying(false, false);
+  }
+});
 
 elBtnToggleVideo.addEventListener('click', () => setVideoPipOpen(!isVideoPipOpen));
 elVideoPipCloseBtn.addEventListener('click', () => setVideoPipOpen(false));
@@ -286,8 +368,7 @@ function populateRallySelector() {
   activeSet.rallies.forEach((r, idx) => {
     const opt = document.createElement('option');
     opt.value = String(idx);
-    const shortSum = r.summary.length > 22 ? `${r.summary.slice(0, 22)}…` : r.summary;
-    opt.textContent = `第${r.id}球 (${r.scoreAfter.left}:${r.scoreAfter.right}) ${shortSum}`;
+    opt.textContent = `第${r.id}球 (${r.scoreAfter.left}:${r.scoreAfter.right})`;
     elSelectRally.appendChild(opt);
   });
   elSelectRally.value = String(currentRallyIndex);
@@ -460,7 +541,7 @@ function loadSet(setKey, startRallyIdx = 0) {
   activeSet = nextSet;
   elNameLeft.textContent = activeSet.teamNames.left;
   elNameRight.textContent = activeSet.teamNames.right;
-  document.title = `排球 3D 軌跡重播 — ${activeSet.title}`;
+  document.title = 'Volleyball';
 
   rebuildPlayerRigs(activeSet.roster);
   populateSetSelector(activeSet.date);
@@ -474,9 +555,16 @@ function loadRally(rallyIdx, autoPlay = true) {
   rally = activeSet.rallies[currentRallyIndex];
 
   elSelectRally.value = String(currentRallyIndex);
+  if (rally.youtubeUrl) {
+    elYtLink.href = rally.youtubeUrl;
+    elYtLink.classList.remove('hidden');
+  } else {
+    elYtLink.classList.add('hidden');
+  }
   elTimeEnd.textContent = formatMatchTime(rally, rally.duration);
   elSetTlPos.textContent = `第 ${rally.id} / ${activeSet.rallies.length} 球`;
-  syncPipVideoSource(isVideoPipOpen);
+  state.t = 0.0;
+  syncPipVideoSource(autoPlay);
 
   ballSystem.setRally(rally);
   buildRosterForCurrentRally();
@@ -668,14 +756,39 @@ elMobilePanelBtn.addEventListener('click', () => {
 elDrawerBackdrop.addEventListener('click', () => setSidePanelOpen(false));
 
 // ===== 6. TIMELINE & PLAYBACK CONTROLS =====
-function setPlaying(playing) {
+function setPlaying(playing, syncVideo = true) {
   state.isPlaying = playing;
   elBtnPlay.textContent = playing ? '⏸' : '▶';
+  if (syncVideo && isVideoPipOpen && !isSyncingVideo) {
+    isSyncingVideo = true;
+    if (playing) {
+      elPipVideo.playbackRate = state.speed;
+      if (elPipVideo.readyState >= 1) {
+        const targetVt = map3dToVideoTime(state.t);
+        if (Math.abs(elPipVideo.currentTime - targetVt) > 0.25) {
+          elPipVideo.currentTime = targetVt;
+        }
+      }
+      elPipVideo.play().catch(() => {});
+    } else {
+      elPipVideo.pause();
+    }
+    setTimeout(() => {
+      isSyncingVideo = false;
+    }, 50);
+  }
 }
 
-function seekTo(newT) {
+function seekTo(newT, syncVideo = true) {
   state.t = Math.max(0, Math.min(rally.duration, newT));
   updateSceneForTime(state.t, 0.016);
+  if (syncVideo && isVideoPipOpen && !isSyncingVideo && elPipVideo.readyState >= 1) {
+    isSyncingVideo = true;
+    elPipVideo.currentTime = map3dToVideoTime(state.t);
+    setTimeout(() => {
+      isSyncingVideo = false;
+    }, 50);
+  }
 }
 
 elBtnPlay.addEventListener('click', () => {
@@ -884,7 +997,7 @@ function updateSceneForTime(t, dt) {
 
 // ===== 9. INITIALIZE & MAIN LOOP =====
 // Start with drawer collapsed on mobile so the full 3D court is immediately visible!
-document.title = `排球 3D 軌跡重播 — ${activeSet.title}`;
+document.title = 'Volleyball';
 setSidePanelOpen(!isMobileLayout());
 populateDateAndSetSelectors();
 populateRallySelector();
@@ -904,15 +1017,27 @@ function animate(now) {
   if (isStatsViewOpen) return;
 
   if (state.isPlaying && !state.isScrubbing) {
-    state.t += rawDt * state.speed;
-    if (state.t >= rally.duration) {
-      if (state.endMode === 'auto_next' && currentRallyIndex < activeSet.rallies.length - 1) {
-        loadRally(currentRallyIndex + 1, true);
-      } else if (state.endMode === 'loop' || state.endMode === 'auto_next') {
-        state.t = 0;
-      } else {
-        state.t = rally.duration;
-        setPlaying(false);
+    // When embedded real video is open & actively playing, lock 3D time directly to the video clock!
+    if (
+      isVideoPipOpen &&
+      !elPipVideo.paused &&
+      elPipVideo.readyState >= 2 &&
+      isFinite(elPipVideo.duration) &&
+      elPipVideo.duration > 0
+    ) {
+      state.t = mapVideoTo3dTime(elPipVideo.currentTime);
+    } else {
+      state.t += rawDt * state.speed;
+      if (state.t >= rally.duration) {
+        if (state.endMode === 'auto_next' && currentRallyIndex < activeSet.rallies.length - 1) {
+          loadRally(currentRallyIndex + 1, true);
+        } else if (state.endMode === 'loop' || state.endMode === 'auto_next') {
+          state.t = 0;
+          if (isVideoPipOpen) alignPipVideoTo3d(true);
+        } else {
+          state.t = rally.duration;
+          setPlaying(false);
+        }
       }
     }
   }
