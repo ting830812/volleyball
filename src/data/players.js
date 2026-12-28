@@ -1,4 +1,4 @@
-// Anonymized 20-player season roster (球員A .. 球員T) across all 3 match dates (11/26, 12/03, 12/10)
+// Anonymized 21-player season roster (球員A .. 球員U) across all 4 match dates (11/26, 12/03, 12/10, 12/24)
 // Supports per-date outfit overrides so players match their real match-day jerseys!
 
 export const TEAM_INFO = {
@@ -428,6 +428,26 @@ export const PLAYERS = {
     kneePadRight: true,
     description: '黑長袖馬尾、右膝黑護膝',
   },
+  player_u: {
+    id: 'player_u',
+    name: '球員U',
+    team: 'left',
+    zone: 4,
+    height: 1.82,
+    gender: 'M',
+    shirtColor: 0x7f1d1d,
+    shortsColor: 0x181b22,
+    shoeColor: 0x2a2f38,
+    socksColor: 0x181b22,
+    skinColor: 0xe1b490,
+    hairColor: 0x1a1715,
+    longPants: false,
+    longSleeve: false,
+    armSleeves: false,
+    kneePadLeft: false,
+    kneePadRight: true,
+    description: '深酒紅短袖、右黑護腿',
+  },
 };
 
 export const DATE_OUTFIT_OVERRIDES = {
@@ -456,6 +476,22 @@ export const DATE_OUTFIT_OVERRIDES = {
     player_a: { shirtColor: 0x7dd3fc, description: '淺藍 #10 短袖、黑中筒襪' },
     player_j: { shirtColor: 0x7dd3fc, description: '淺藍／黑寬鬆短袖、馬尾' },
     player_e: { shirtColor: 0x191c22, longSleeve: true, kneePadLeft: true, kneePadRight: true, description: '純黑長袖、雙黑護膝' },
+  },
+  '2026-12-24': {
+    player_q: { shirtColor: 0x14532d, description: '墨綠短袖T' },
+    player_p: { shirtColor: 0xf8fafc, kneePadLeft: true, kneePadRight: true, description: '白短袖、雙黑護膝' },
+    player_s: { shirtColor: 0xdc2626, kneePadRight: true, description: '亮紅素短袖、右黑護膝' },
+    player_u: { shirtColor: 0x7f1d1d, kneePadRight: true, description: '深酒紅短袖、右黑護腿' },
+    player_o: { shirtColor: 0xf8fafc, longPants: true, description: '素白短袖、黑七分壓縮褲' },
+    player_b: { shirtColor: 0xf8fafc, shirtAccent: 0x1e2229, description: '白底黑袖口 #16 球衣' },
+    player_t: { shirtColor: 0xdc2626, longSleeve: false, kneePadRight: true, description: '紅 #6 球衣、右黑護膝' },
+    player_a: { shirtColor: 0x84cc16, description: '亮螢光綠短袖' },
+    player_c: { shirtColor: 0x374151, longPants: false, description: '深鐵灰素面短袖' },
+    player_i: { shirtColor: 0x14532d, longSleeve: true, armSleeves: false, description: '深墨綠長袖' },
+    player_l: { shirtColor: 0x1b1e26, description: '純黑短袖' },
+    player_g: { shirtColor: 0xec4899, longSleeve: false, longPants: true, description: '亮螢光桃紅 #16、黑七分褲' },
+    player_k: { shirtColor: 0xdc2626, description: '亮紅 #13 球衣' },
+    player_j: { shirtColor: 0xf8fafc, armSleeves: true, description: '白短袖、雙臂黑袖套' },
   },
 };
 

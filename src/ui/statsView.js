@@ -117,13 +117,17 @@ export class StatsView {
 
   renderShell() {
     const d = this.data;
+    const dateLabelsJoined = d.matches.map((m) => m.dateLabel).join(' · ');
+    const dateSetsJoined = d.matches.map((m) => `${m.dateLabel} (${m.totalSets})`).join(' · ');
+    const lastAnonLetter = String.fromCharCode(64 + d.totalPlayers);
+    const matchDateCols = d.matches.map((m) => `<th>${m.dateLabel}</th>`).join('');
     this.root.innerHTML = `
       <div class="stats-topbar glass">
         <div class="stats-topbar-left">
           <button class="stats-back-btn" id="stats-back-btn">← 返回 3D 軌跡重播</button>
           <div class="stats-title-group">
             <h1 class="stats-main-title">📊 全員統計結果與得分明細查詢</h1>
-            <span class="stats-subtitle">11/26 · 12/03 · 12/10｜共 ${d.totalSets} 局 · ${d.totalRallies} 回合 · ${d.totalPlayers} 位球員（匿名代號 球員A–球員T）</span>
+            <span class="stats-subtitle">${dateLabelsJoined}｜共 ${d.totalSets} 局 · ${d.totalRallies} 回合 · ${d.totalPlayers} 位球員（匿名代號 球員A–球員${lastAnonLetter}）</span>
           </div>
         </div>
         <div class="stats-topbar-right">
@@ -145,7 +149,7 @@ export class StatsView {
             <div class="kpi-card glass">
               <div class="kpi-label">涵蓋賽事</div>
               <div class="kpi-val">${d.totalMatches} 場 / ${d.totalSets} 局</div>
-              <div class="kpi-sub">11/26 (6) · 12/03 (6) · 12/10 (5)</div>
+              <div class="kpi-sub">${dateSetsJoined}</div>
             </div>
             <div class="kpi-card glass">
               <div class="kpi-label">總紀錄回合</div>
@@ -167,11 +171,11 @@ export class StatsView {
             <div id="stats-player-detail"></div>
           </section>
 
-          <!-- Full 20-Player Sortable Leaderboard -->
+          <!-- Full Sortable Leaderboard -->
           <section class="stats-card glass">
             <div class="stats-card-head">
               <div>
-                <h2>全系列 20 人跨場總排行表</h2>
+                <h2>全系列 ${d.totalPlayers} 人跨場總排行表</h2>
                 <p class="stats-hint">點擊欄位標題可排序；點擊任一位球員即可查看其所有得分／失分出自哪一場哪一球</p>
               </div>
             </div>
@@ -193,9 +197,7 @@ export class StatsView {
                     <th data-sort="serve_ace">Ace</th>
                     <th data-sort="assist">助攻</th>
                     <th data-sort="great_dig">神救</th>
-                    <th>11/26</th>
-                    <th>12/03</th>
-                    <th>12/10</th>
+                    ${matchDateCols}
                   </tr>
                 </thead>
                 <tbody id="stats-leaderboard-body"></tbody>
@@ -207,7 +209,7 @@ export class StatsView {
           <section class="stats-card glass">
             <div class="stats-card-head">
               <div>
-                <h2>單局最高分名人堂（全系列 17 局 Top 8）</h2>
+                <h2>單局最高分名人堂（全系列 ${d.totalSets} 局 Top 8）</h2>
                 <p class="stats-hint">點擊任一卡片直接檢視該球員在該局的逐球得分明細</p>
               </div>
             </div>
@@ -657,9 +659,12 @@ export class StatsView {
     this.elLeaderboardBody.innerHTML = sorted
       .map((p) => {
         const isSel = p.id === this.selectedPlayerId;
-        const d1 = p.byDate['2026-11-26'];
-        const d2 = p.byDate['2026-12-03'];
-        const d3 = p.byDate['2026-12-10'];
+        const dateCells = this.data.matches
+          .map((m) => {
+            const val = p.byDate[m.date];
+            return `<td class="num ${val != null ? signClass(val) : 'muted'}">${fmtSigned(val)}</td>`;
+          })
+          .join('');
         return `
           <tr class="${isSel ? 'selected-row' : ''}" data-player-id="${p.id}">
             <td class="num">#${p.rank}</td>
@@ -678,9 +683,7 @@ export class StatsView {
             <td class="num">${p.breakdown.serve_ace || '·'}</td>
             <td class="num">${p.breakdown.assist || '·'}</td>
             <td class="num">${p.breakdown.great_dig || '·'}</td>
-            <td class="num ${d1 != null ? signClass(d1) : 'muted'}">${fmtSigned(d1)}</td>
-            <td class="num ${d2 != null ? signClass(d2) : 'muted'}">${fmtSigned(d2)}</td>
-            <td class="num ${d3 != null ? signClass(d3) : 'muted'}">${fmtSigned(d3)}</td>
+            ${dateCells}
           </tr>
         `;
       })
@@ -742,7 +745,7 @@ export class StatsView {
         <div class="detail-identity">
           <span class="detail-rank-badge">總排名 #${p.rank}</span>
           <h2 class="detail-player-name">${p.name}</h2>
-          <span class="detail-meta-pill">出席 ${p.datesPlayed} 場 · 實戰 ${p.effectiveSets} 局（${p.ralliesPlayed} 球）· 勝-敗 ${p.wins}-${p.losses}</span>
+          <span class="detail-meta-pill">出席 ${p.datesPlayed} 場 · 實戰 ${p.effectiveSets} 局（${p.ralliesPlayed} 球）· ${(p.draws || 0) > 0 ? `勝-敗-和 ${p.wins}-${p.losses}-${p.draws}` : `勝-敗 ${p.wins}-${p.losses}`}</span>
           ${
             p.bestSetLabels?.length
               ? `<span class="detail-meta-pill gold">最佳單局：${p.bestSetLabels.join('、')} (${fmtSigned(p.bestSetScore)})</span>`
