@@ -69,10 +69,10 @@ export class StatsView {
     this.data = seasonStats;
 
     this.selectedPlayerId = this.data.players[0]?.id || 'player_a';
-    this.sortKey = 'advancedScore';
+    this.sortKey = 'advPerSet';
     this.sortDir = 'desc';
 
-    this.filterDate = 'all';
+    this.filterDate = this._getDefaultDateForPlayer(this.data.players[0]);
     this.filterSet = 'all';
     this.filterSign = 'all';
     this.filterCode = 'all';
@@ -98,10 +98,17 @@ export class StatsView {
     this.renderPlayerDetail();
   }
 
+  _getDefaultDateForPlayer(p) {
+    if (!p?.bySet?.length) return 'all';
+    const dates = Array.from(new Set(p.bySet.map((s) => s.date))).sort();
+    return dates[dates.length - 1] || 'all';
+  }
+
   selectPlayer(playerId, opts = {}) {
-    if (!this.data.players.find((p) => p.id === playerId)) return;
+    const p = this.data.players.find((x) => x.id === playerId);
+    if (!p) return;
     this.selectedPlayerId = playerId;
-    this.filterDate = opts.date || 'all';
+    this.filterDate = opts.date || this._getDefaultDateForPlayer(p);
     this.filterSet = opts.setNum ? String(opts.setNum) : 'all';
     this.filterSign = opts.sign || 'all';
     this.filterCode = opts.code || 'all';
@@ -122,6 +129,10 @@ export class StatsView {
     const ANON_SYMBOLS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZαβγδεζηθικλμνξοπρστυφχψω';
     const lastAnonLetter = ANON_SYMBOLS[d.totalPlayers - 1] || `#${d.totalPlayers}`;
     const matchDateCols = d.matches.map((m) => `<th>${m.dateLabel}</th>`).join('');
+    const eventCols = BREAKDOWN_ORDER.map((c) => {
+      const meta = EVENT_META[c];
+      return `<th data-sort="${c}" title="${meta.label} (${fmtSigned(meta.delta)})">${meta.short}</th>`;
+    }).join('');
     this.root.innerHTML = `
       <div class="stats-topbar glass">
         <div class="stats-topbar-left">
@@ -184,20 +195,13 @@ export class StatsView {
               <table class="stats-table" id="stats-leaderboard-table">
                 <thead>
                   <tr>
-                    <th data-sort="rank">排名</th>
-                    <th>球員</th>
+                    <th>排名</th>
+                    <th class="sticky-player">球員</th>
                     <th data-sort="datesPlayed">出席</th>
                     <th data-sort="effectiveSets">局數</th>
-                    <th data-sort="deadNet">死球淨分</th>
-                    <th data-sort="procNet">過程淨分</th>
-                    <th data-sort="advancedScore" class="sort-active">累計總分 ▼</th>
-                    <th data-sort="advPerSet">局均</th>
-                    <th data-sort="advPer40r">每40球</th>
-                    <th data-sort="attack_kill">攻得</th>
-                    <th data-sort="block_kill">攔死</th>
-                    <th data-sort="serve_ace">Ace</th>
-                    <th data-sort="assist">助攻</th>
-                    <th data-sort="great_dig">神救</th>
+                    <th data-sort="advPerSet" class="sort-active">局均 ▼</th>
+                    <th data-sort="advancedScore">累計總分</th>
+                    ${eventCols}
                     ${matchDateCols}
                   </tr>
                 </thead>
@@ -654,12 +658,17 @@ export class StatsView {
     const sorted = [...this.data.players].sort((a, b) => {
       const va = this._getMetric(a, this.sortKey);
       const vb = this._getMetric(b, this.sortKey);
-      return this.sortDir === 'desc' ? vb - va : va - vb;
+      if (vb !== va) return this.sortDir === 'desc' ? vb - va : va - vb;
+      return b.advancedScore - a.advancedScore;
     });
 
     this.elLeaderboardBody.innerHTML = sorted
-      .map((p) => {
+      .map((p, idx) => {
         const isSel = p.id === this.selectedPlayerId;
+        const eventCells = BREAKDOWN_ORDER.map((c) => {
+          const val = p.breakdown[c] || 0;
+          return `<td class="num ${val === 0 ? 'muted' : ''}">${val || '·'}</td>`;
+        }).join('');
         const dateCells = this.data.matches
           .map((m) => {
             const val = p.byDate[m.date];
@@ -668,22 +677,15 @@ export class StatsView {
           .join('');
         return `
           <tr class="${isSel ? 'selected-row' : ''}" data-player-id="${p.id}">
-            <td class="num">#${p.rank}</td>
-            <td class="player-name-cell">
+            <td class="num">#${idx + 1}</td>
+            <td class="player-name-cell sticky-player">
               <span class="player-avatar-pill">${p.name}</span>
             </td>
             <td class="num">${p.datesPlayed}場</td>
             <td class="num">${p.effectiveSets}</td>
-            <td class="num ${signClass(p.deadNet)}">${fmtSigned(p.deadNet)}</td>
-            <td class="num ${signClass(p.procNet)}">${fmtSigned(p.procNet)}</td>
-            <td class="num bold ${signClass(p.advancedScore)}">${fmtSigned(p.advancedScore)}</td>
-            <td class="num ${signClass(p.advPerSet)}">${fmtSigned(p.advPerSet, 2)}</td>
-            <td class="num ${signClass(p.advPer40r)}">${fmtSigned(p.advPer40r, 2)}</td>
-            <td class="num">${p.breakdown.attack_kill || '·'}</td>
-            <td class="num">${p.breakdown.block_kill || '·'}</td>
-            <td class="num">${p.breakdown.serve_ace || '·'}</td>
-            <td class="num">${p.breakdown.assist || '·'}</td>
-            <td class="num">${p.breakdown.great_dig || '·'}</td>
+            <td class="num bold ${signClass(p.advPerSet)}">${fmtSigned(p.advPerSet, 2)}</td>
+            <td class="num ${signClass(p.advancedScore)}">${fmtSigned(p.advancedScore)}</td>
+            ${eventCells}
             ${dateCells}
           </tr>
         `;
@@ -728,10 +730,36 @@ export class StatsView {
     const p = this.data.players.find((x) => x.id === this.selectedPlayerId);
     if (!p) return;
 
-    const hasFilter = this.filterDate !== 'all' || this.filterSet !== 'all' || this.filterCode !== 'all';
-    const filteredEvents = p.events.filter((ev) => {
+    // Group per-set stats by match date (chronological)
+    const dateMap = new Map();
+    for (const s of p.bySet) {
+      if (!dateMap.has(s.date)) {
+        dateMap.set(s.date, {
+          date: s.date,
+          dateLabel: s.dateLabel,
+          setsCount: 0,
+          score: 0,
+        });
+      }
+      const g = dateMap.get(s.date);
+      g.setsCount += 1;
+      g.score = Math.round((g.score + s.advancedScore) * 10) / 10;
+    }
+    const dateGroups = Array.from(dateMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+
+    const dateScopedEvents = p.events.filter((ev) => {
       if (this.filterDate !== 'all' && ev.date !== this.filterDate) return false;
       if (this.filterSet !== 'all' && String(ev.setNum) !== this.filterSet) return false;
+      return true;
+    });
+
+    const scopedCounts = {};
+    for (const ev of dateScopedEvents) {
+      scopedCounts[ev.code] = (scopedCounts[ev.code] || 0) + 1;
+    }
+
+    const hasFilter = this.filterDate !== 'all' || this.filterSet !== 'all' || this.filterCode !== 'all';
+    const filteredEvents = dateScopedEvents.filter((ev) => {
       if (this.filterCode !== 'all' && ev.code !== this.filterCode) return false;
       return true;
     });
@@ -739,6 +767,16 @@ export class StatsView {
     const sumAll = filteredEvents.reduce((acc, e) => acc + e.delta, 0);
     const sumPos = filteredEvents.filter((e) => e.delta > 0).reduce((acc, e) => acc + e.delta, 0);
     const sumNeg = filteredEvents.filter((e) => e.delta < 0).reduce((acc, e) => acc + e.delta, 0);
+
+    const attackKills = p.breakdown.attack_kill || 0;
+    const greatDigs = p.breakdown.great_dig || 0;
+    const activeDateObj = dateGroups.find((g) => g.date === this.filterDate);
+    const scopeHint =
+      this.filterSet !== 'all' && activeDateObj
+        ? `（${activeDateObj.dateLabel} Set ${this.filterSet}）`
+        : activeDateObj
+          ? `（${activeDateObj.dateLabel}）`
+          : '（全系列）';
 
     this.elDetailContainer.innerHTML = `
       <!-- Player Header -->
@@ -758,44 +796,44 @@ export class StatsView {
       <!-- 4 Key Score Summary Cards -->
       <div class="detail-score-grid">
         <div class="dscore-box primary">
+          <span class="dscore-lbl">局均</span>
+          <span class="dscore-val ${signClass(p.advPerSet)}">${fmtSigned(p.advPerSet, 2)}</span>
+          <span class="dscore-sub">實戰 ${p.effectiveSets} 局（${p.ralliesPlayed} 球）</span>
+        </div>
+        <div class="dscore-box">
           <span class="dscore-lbl">累計總分</span>
           <span class="dscore-val ${signClass(p.advancedScore)}">${fmtSigned(p.advancedScore)}</span>
           <span class="dscore-sub">全 ${p.events.length} 筆計分事件總和</span>
         </div>
         <div class="dscore-box">
-          <span class="dscore-lbl">局均</span>
-          <span class="dscore-val ${signClass(p.advPerSet)}">${fmtSigned(p.advPerSet, 2)}</span>
-          <span class="dscore-sub">每 40 球效率 ${fmtSigned(p.advPer40r, 2)}</span>
+          <span class="dscore-lbl">攻擊得分</span>
+          <span class="dscore-val ${attackKills > 0 ? 'pos' : 'zero'}">${attackKills} 次</span>
+          <span class="dscore-sub">累計貢獻 ${fmtSigned(attackKills)}</span>
         </div>
         <div class="dscore-box">
-          <span class="dscore-lbl">死球淨分 (±1.0)</span>
-          <span class="dscore-val ${signClass(p.deadNet)}">${fmtSigned(p.deadNet)}</span>
-          <span class="dscore-sub">Ace / 攻得 / 攔死 vs 失誤</span>
-        </div>
-        <div class="dscore-box">
-          <span class="dscore-lbl">過程淨分 (±0.5)</span>
-          <span class="dscore-val ${signClass(p.procNet)}">${fmtSigned(p.procNet)}</span>
-          <span class="dscore-sub">助攻 / 破發 / 攔撐 / 神救</span>
+          <span class="dscore-lbl">神救球</span>
+          <span class="dscore-val ${greatDigs > 0 ? 'pos' : 'zero'}">${greatDigs} 次</span>
+          <span class="dscore-sub">累計貢獻 ${fmtSigned(greatDigs * 0.5)}</span>
         </div>
       </div>
 
-      <!-- Per-Set Breakdown Pills -->
+      <!-- Per-Date Breakdown Pills -->
       <div class="detail-subblock">
         <div class="subblock-title">
-          <span>各場次逐局得分表現</span>
-          <span class="subblock-hint">點擊任一局可篩選該局所有得失分球號</span>
+          <span>各場次得分表現</span>
+          <span class="subblock-hint">點擊任一日期可篩選該場所有得失分球號</span>
         </div>
         <div class="set-pills-row">
-          <button class="set-pill-btn ${this.filterDate === 'all' && this.filterSet === 'all' ? 'active' : ''}" data-date="all" data-set="all">
-            全部 ${p.bySet.length} 局 (${fmtSigned(p.advancedScore)})
+          <button class="set-pill-btn ${this.filterDate === 'all' && this.filterSet === 'all' ? 'active' : ''}" data-date="all">
+            全部 ${dateGroups.length} 場 (${fmtSigned(p.advancedScore)})
           </button>
-          ${p.bySet
-            .map((s) => {
-              const act = this.filterDate === s.date && this.filterSet === String(s.setNum);
+          ${dateGroups
+            .map((g) => {
+              const act = this.filterDate === g.date;
               return `
-                <button class="set-pill-btn ${signClass(s.advancedScore)} ${act ? 'active' : ''}" data-date="${s.date}" data-set="${s.setNum}">
-                  <span>${s.dateLabel} S${s.setNum}</span>
-                  <strong>${fmtSigned(s.advancedScore)}</strong>
+                <button class="set-pill-btn ${signClass(g.score)} ${act ? 'active' : ''}" data-date="${g.date}">
+                  <span>${g.dateLabel} (${g.setsCount}局)</span>
+                  <strong>${fmtSigned(g.score)}</strong>
                 </button>
               `;
             })
@@ -806,15 +844,15 @@ export class StatsView {
       <!-- 15-Category Breakdown Chips -->
       <div class="detail-subblock">
         <div class="subblock-title">
-          <span>15 項技術細項拆解</span>
+          <span>15 項技術細項拆解 ${scopeHint}</span>
           <span class="subblock-hint">點擊任一細項可直接列出該動作對應的每一球</span>
         </div>
         <div class="breakdown-chips">
           <button class="bd-chip ${this.filterCode === 'all' ? 'active' : ''}" data-code="all">
-            全部細項 <strong>${p.events.length}</strong>
+            全部細項 <strong>${dateScopedEvents.length}</strong>
           </button>
           ${BREAKDOWN_ORDER.map((code) => {
-            const cnt = p.breakdown[code] || 0;
+            const cnt = scopedCounts[code] || 0;
             if (cnt === 0) return '';
             const meta = EVENT_META[code];
             const totalPts = cnt * meta.delta;
@@ -898,7 +936,8 @@ export class StatsView {
     this.elDetailContainer.querySelectorAll('.set-pill-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.filterDate = btn.dataset.date;
-        this.filterSet = btn.dataset.set;
+        this.filterSet = 'all';
+        this.filterCode = 'all';
         this.renderPlayerDetail();
       });
     });

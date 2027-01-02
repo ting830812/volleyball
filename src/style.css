@@ -2268,6 +2268,24 @@ body,
   color: var(--gold);
 }
 
+.stats-table th.sticky-player,
+.stats-table td.sticky-player {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #0d1729;
+  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.35);
+}
+
+.stats-table th.sticky-player {
+  z-index: 3;
+  background: #101d34;
+}
+
+.stats-table tbody tr.selected-row td.sticky-player {
+  background: #122844;
+}
+
 .stats-table td {
   padding: 8px 10px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.10);
