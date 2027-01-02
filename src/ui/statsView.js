@@ -5,6 +5,7 @@
 
 import seasonStats from '../data/seasonStats.json';
 import { computeAllFunFacts } from '../data/funFacts.js';
+import { getPlayerColor, highlightNamesHtml, renderNamePill, renderNameSpan } from './nameHighlighter.js';
 
 export const EVENT_META = {
   serve_ace: { label: '發球 ACE', short: 'Ace', delta: 1.0, group: 'dead_pos' },
@@ -155,8 +156,6 @@ export class StatsView {
     const d = this.data;
     const dateLabelsJoined = d.matches.map((m) => m.dateLabel).join(' · ');
     const dateSetsJoined = d.matches.map((m) => `${m.dateLabel} (${m.totalSets})`).join(' · ');
-    const ANON_SYMBOLS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZαβγδεζηθικλμνξοπρστυφχψω';
-    const lastAnonLetter = ANON_SYMBOLS[d.totalPlayers - 1] || `#${d.totalPlayers}`;
     const matchDateCols = d.matches.map((m) => `<th>${m.dateLabel}</th>`).join('');
     const eventCols = BREAKDOWN_ORDER.map((c) => {
       const meta = EVENT_META[c];
@@ -168,7 +167,7 @@ export class StatsView {
           <button class="stats-back-btn" id="stats-back-btn">← 返回 3D 軌跡重播</button>
           <div class="stats-title-group">
             <h1 class="stats-main-title">📊 全員統計結果與得分明細查詢</h1>
-            <span class="stats-subtitle">${dateLabelsJoined}｜共 ${d.totalSets} 局 · ${d.totalRallies} 回合 · ${d.totalPlayers} 位球員（匿名代號 球員A–球員${lastAnonLetter}）</span>
+            <span class="stats-subtitle">${dateLabelsJoined}｜共 ${d.totalSets} 局 · ${d.totalRallies} 回合 · ${d.totalPlayers} 位球員</span>
           </div>
         </div>
         <div class="stats-topbar-right">
@@ -570,7 +569,7 @@ export class StatsView {
     this.activeModalEvent = ev;
     this.elClipTitle.textContent = `🎬 ${ev.dateLabel} · Set ${ev.setNum} · 第 ${ev.rallyNum} 球`;
     this.elClipSub.textContent = `${meta.label} (${fmtSigned(ev.delta)}) · 比分 ${ev.scoreAfter}`;
-    this.elClipNote.textContent = ev.note || ev.pbp || '';
+    this.elClipNote.innerHTML = highlightNamesHtml(ev.note || ev.pbp || '');
     this.elClipVideo.src = ev.clipUrl;
     this.elClipVideo.load();
     this.elClipBackdrop.classList.remove('hidden');
@@ -708,7 +707,7 @@ export class StatsView {
           <tr class="${isSel ? 'selected-row' : ''}" data-player-id="${p.id}">
             <td class="num">#${idx + 1}</td>
             <td class="player-name-cell sticky-player">
-              <span class="player-avatar-pill">${p.name}</span>
+              ${renderNamePill(p.name, p.id)}
             </td>
             <td class="num">${p.datesPlayed}場</td>
             <td class="num">${p.effectiveSets}</td>
@@ -735,7 +734,7 @@ export class StatsView {
           <button class="hof-card" data-pid="${item.playerId}" data-date="${item.date}" data-set="${item.setNum}">
             <div class="hof-rank">#${idx + 1}</div>
             <div class="hof-main">
-              <div class="hof-player">${item.playerName}</div>
+              <div class="hof-player">${renderNameSpan(item.playerName, item.playerId)}</div>
               <div class="hof-meta">${item.dateLabel} Set ${item.setNum} · ${item.team} (${item.result})</div>
             </div>
             <div class="hof-score pos">${fmtSigned(item.advancedScore)}</div>
@@ -812,7 +811,7 @@ export class StatsView {
       <div class="detail-header">
         <div class="detail-identity">
           <span class="detail-rank-badge">總排名 #${p.rank}</span>
-          <h2 class="detail-player-name">${p.name}</h2>
+          <h2 class="detail-player-name" style="color:${getPlayerColor(p.id)}">${p.name}</h2>
           <span class="detail-meta-pill">出席 ${p.datesPlayed} 場 · 實戰 ${p.effectiveSets} 局（${p.ralliesPlayed} 球）· ${(p.draws || 0) > 0 ? `勝-敗-和 ${p.wins}-${p.losses}-${p.draws}` : `勝-敗 ${p.wins}-${p.losses}`}</span>
           ${
             p.bestSetLabels?.length
@@ -963,7 +962,7 @@ export class StatsView {
                             }
                           </div>
                         </div>
-                        <div class="ledger-note">${ev.note || ev.pbp}</div>
+                        <div class="ledger-note">${highlightNamesHtml(ev.note || ev.pbp)}</div>
                       </div>
                     `;
                   })
@@ -1078,7 +1077,7 @@ export class StatsView {
       {
         icon: '👯',
         title: '最常同隊（常駐搭檔）',
-        who: mostTm ? mostTm.name : '—',
+        whoHtml: mostTm ? renderNameSpan(mostTm.name, mostTm.id) : '—',
         stat: mostTm ? `${mostTm.tmN} 局` : '—',
         sub: mostTm ? `${fmtWld(mostTm.tmW, mostTm.tmL, mostTm.tmD)} · 勝率 ${fmtWr(mostTm.tmW, mostTm.tmL)}` : '尚無同隊紀錄',
         tone: 'sky',
@@ -1086,7 +1085,7 @@ export class StatsView {
       {
         icon: '🧲',
         title: '最常站隔壁（黏踢踢鄰居）',
-        who: mostAdj ? mostAdj.name : '—',
+        whoHtml: mostAdj ? renderNameSpan(mostAdj.name, mostAdj.id) : '—',
         stat: mostAdj ? `${mostAdj.adN} 局` : '—',
         sub: mostAdj
           ? `同隊 ${mostAdj.tmN} 局中有 ${mostAdj.adN} 局站隔壁（${fmtWld(mostAdj.adW, mostAdj.adL, mostAdj.adD)}）`
@@ -1096,7 +1095,7 @@ export class StatsView {
       {
         icon: '⚔️',
         title: '最常當對手（頭號宿敵）',
-        who: mostOpp ? mostOpp.name : '—',
+        whoHtml: mostOpp ? renderNameSpan(mostOpp.name, mostOpp.id) : '—',
         stat: mostOpp ? `${mostOpp.opN} 局` : '—',
         sub: mostOpp ? `對戰 ${fmtWld(mostOpp.opW, mostOpp.opL, mostOpp.opD)} · 勝率 ${fmtWr(mostOpp.opW, mostOpp.opL)}` : '尚無對手紀錄',
         tone: 'gold',
@@ -1104,7 +1103,7 @@ export class StatsView {
       {
         icon: '🔥',
         title: `同隊勝率最高（≥${tmPick.usedMin}局）`,
-        who: bestTm ? bestTm.name : '—',
+        whoHtml: bestTm ? renderNameSpan(bestTm.name, bestTm.id) : '—',
         stat: bestTm ? `${bestTm.tmWr.toFixed(1)}%` : '—',
         sub: bestTm ? `${fmtWld(bestTm.tmW, bestTm.tmL, bestTm.tmD)} · 共同隊 ${bestTm.tmN} 局` : '樣本不足',
         tone: 'pos',
@@ -1112,7 +1111,7 @@ export class StatsView {
       {
         icon: '🚧',
         title: `同隊勝率最低（≥${tmPick.usedMin}局）`,
-        who: worstTm ? worstTm.name : '—',
+        whoHtml: worstTm ? renderNameSpan(worstTm.name, worstTm.id) : '—',
         stat: worstTm ? `${worstTm.tmWr.toFixed(1)}%` : '—',
         sub: worstTm ? `${fmtWld(worstTm.tmW, worstTm.tmL, worstTm.tmD)} · 共同隊 ${worstTm.tmN} 局` : '樣本不足',
         tone: 'neg',
@@ -1120,7 +1119,11 @@ export class StatsView {
       {
         icon: '⭐',
         title: `神鄰居 vs 地雷鄰居（≥${adjPick.usedMin}局）`,
-        who: bestAdj && worstAdj ? (bestAdj.id === worstAdj.id ? bestAdj.name : `${bestAdj.name} / ${worstAdj.name}`) : '—',
+        whoHtml: bestAdj && worstAdj
+          ? (bestAdj.id === worstAdj.id
+              ? renderNameSpan(bestAdj.name, bestAdj.id)
+              : `${renderNameSpan(bestAdj.name, bestAdj.id)} <span class="ff-slash">/</span> ${renderNameSpan(worstAdj.name, worstAdj.id)}`)
+          : '—',
         stat: bestAdj && worstAdj
           ? (bestAdj.id === worstAdj.id ? `${bestAdj.adWr.toFixed(0)}%` : `${bestAdj.adWr.toFixed(0)}% vs ${worstAdj.adWr.toFixed(0)}%`)
           : '—',
@@ -1210,7 +1213,7 @@ export class StatsView {
                 <div class="ff-card tone-${c.tone}">
                   <div class="ff-card-title">${c.icon} ${c.title}</div>
                   <div class="ff-card-main">
-                    <span class="ff-card-who">${c.who}</span>
+                    <span class="ff-card-who">${c.whoHtml}</span>
                     <span class="ff-card-stat">${c.stat}</span>
                   </div>
                   <div class="ff-card-sub">${c.sub}</div>
@@ -1224,7 +1227,7 @@ export class StatsView {
       <!-- 3. Sortable Peer Relationship Table -->
       <div class="detail-subblock ff-block">
         <div class="subblock-title">
-          <span>📋 ${p.name} 與所有 ${relations.length} 位球友互動明細表</span>
+          <span>📋 ${renderNameSpan(p.name, p.id)} 與所有 ${relations.length} 位球友互動明細表</span>
           <span class="subblock-hint">點擊欄位標題可排序；點擊任一球友可直接切換檢視他的數據</span>
         </div>
         <div class="stats-table-wrap">
@@ -1238,7 +1241,7 @@ export class StatsView {
                 ${thArrow('adWr', '站隔壁勝率')}
                 ${thArrow('opN', '當對手局數')}
                 ${thArrow('opWr', '對戰勝率')}
-                ${thArrow('avgWith', `同隊時${p.name}局均`)}
+                ${thArrow('avgWith', `同隊時${renderNameSpan(p.name, p.id)}局均`)}
               </tr>
             </thead>
             <tbody>
@@ -1246,7 +1249,7 @@ export class StatsView {
                 .map(
                   (r) => `
                     <tr class="ff-peer-row" data-peer-id="${r.id}">
-                      <td class="player-name-cell sticky-player"><span class="player-avatar-pill">${r.name}</span></td>
+                      <td class="player-name-cell sticky-player">${renderNamePill(r.name, r.id)}</td>
                       <td class="num bold">${r.tmN || '·'}</td>
                       <td class="num ${wrClass(r.tmWr)}">
                         ${r.tmN ? `<strong>${fmtWr(r.tmW, r.tmL)}</strong> <span class="ff-wld-sub">(${fmtWld(r.tmW, r.tmL, r.tmD)})</span>` : '—'}

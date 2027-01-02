@@ -11,6 +11,7 @@ import { PlayerRig } from './scene/playerRig.js';
 import { BallSystem } from './scene/ballSystem.js';
 import { CameraSystem } from './scene/cameraSystem.js';
 import { StatsView } from './ui/statsView.js';
+import { highlightNamesHtml, renderNameSpan } from './ui/nameHighlighter.js';
 
 // ===== 1. THREE.JS SCENE SETUP =====
 const container = document.getElementById('canvas-container');
@@ -396,7 +397,7 @@ function buildSetTimelineBar() {
     seg.addEventListener('mouseenter', () => {
       const pct = ((idx + 0.5) / total) * 100;
       const winLabel = r.winnerTeam === 'left' ? activeSet.teamNames.left : activeSet.teamNames.right;
-      elSetTlTooltip.textContent = `#${r.id} (${r.scoreAfter.left}:${r.scoreAfter.right} ${winLabel}得分) · ${r.summary} · ${r.events.length}觸球`;
+      elSetTlTooltip.innerHTML = highlightNamesHtml(`#${r.id} (${r.scoreAfter.left}:${r.scoreAfter.right} ${winLabel}得分) · ${r.summary} · ${r.events.length}觸球`);
       elSetTlTooltip.style.left = `${Math.max(14, Math.min(86, pct))}%`;
       elSetTlTooltip.classList.remove('hidden');
     });
@@ -476,7 +477,7 @@ function buildRosterForCurrentRally() {
     btn.dataset.playerId = id;
     const isFeatured = rally.featuredPlayers.includes(id);
     btn.innerHTML = `
-      <span>${p.name}${isFeatured ? ' <span class="player-star" title="本球參與球員">★</span>' : ''}</span>
+      <span>${renderNameSpan(p.name, id)}${isFeatured ? ' <span class="player-star" title="本球參與球員">★</span>' : ''}</span>
       <span class="player-zone">Z${zone}</span>
     `;
     btn.title = `${p.name} — Z${zone} (${p.description})`;
@@ -496,7 +497,7 @@ function buildPbpAndMarkersForCurrentRally() {
   elScrubberMarkers.innerHTML = '';
   pbpItems = [];
 
-  elRallySummaryBox.textContent = `第 ${rally.id} 球摘要：${rally.summary || '—'}（${rally.scoreBefore.left}:${rally.scoreBefore.right} → ${rally.scoreAfter.left}:${rally.scoreAfter.right}）`;
+  elRallySummaryBox.innerHTML = highlightNamesHtml(`第 ${rally.id} 球摘要：${rally.summary || '—'}（${rally.scoreBefore.left}:${rally.scoreBefore.right} → ${rally.scoreAfter.left}:${rally.scoreAfter.right}）`);
 
   rally.events.forEach((ev, idx) => {
     const item = document.createElement('div');
@@ -504,7 +505,7 @@ function buildPbpAndMarkersForCurrentRally() {
     item.innerHTML = `
       <span class="pbp-time">${ev.matchLabel}</span>
       <div class="pbp-content">
-        <div class="pbp-head">${ev.headline}</div>
+        <div class="pbp-head">${highlightNamesHtml(ev.headline)}</div>
         <div class="pbp-sub">${ev.tag} · ${ev.t.toFixed(1)}s</div>
       </div>
     `;
@@ -520,7 +521,7 @@ function buildPbpAndMarkersForCurrentRally() {
     dot.className = `marker-dot ${ev.team} ${ev.tagType}`;
     dot.style.left = `${pct}%`;
     dot.addEventListener('mouseenter', () => {
-      elScrubberTooltip.textContent = `${ev.matchLabel} · ${ev.headline}`;
+      elScrubberTooltip.innerHTML = highlightNamesHtml(`${ev.matchLabel} · ${ev.headline}`);
       elScrubberTooltip.style.left = `${Math.max(12, Math.min(88, pct))}%`;
       elScrubberTooltip.classList.remove('hidden');
     });
@@ -665,7 +666,7 @@ function updateCameraUi() {
     const p = activeSet.roster[cameraSystem.povPlayerId] || PLAYERS[cameraSystem.povPlayerId];
     const zone = rally.zonesByPlayer[cameraSystem.povPlayerId] ?? p.zone;
     const styleLabel = cameraSystem.povStyle === 'first_person' ? '第一人稱' : '肩後跟拍';
-    elPovBadgeText.textContent = `球員視角：${p.name} · Z${zone} (${styleLabel})`;
+    elPovBadgeText.innerHTML = `球員視角：${renderNameSpan(p.name, cameraSystem.povPlayerId)} · Z${zone} (${styleLabel})`;
     elPovBadge.classList.remove('hidden');
   }
 }
@@ -973,15 +974,15 @@ function updateSceneForTime(t, dt) {
     if (activeEvent) {
       elBannerTag.textContent = activeEvent.tag;
       elBannerTag.className = `event-tag ${activeEvent.tagType}`;
-      elBannerHeadline.textContent = `${activeEvent.matchLabel} · ${activeEvent.headline}`;
-      elBannerDetail.textContent = activeEvent.detail;
+      elBannerHeadline.innerHTML = highlightNamesHtml(`${activeEvent.matchLabel} · ${activeEvent.headline}`);
+      elBannerDetail.innerHTML = highlightNamesHtml(activeEvent.detail);
     } else {
       const serverName = activeSet.roster[rally.serverId]?.name || rally.serverId;
       const teamName = rally.serverTeam === 'left' ? activeSet.teamNames.left : activeSet.teamNames.right;
       elBannerTag.textContent = '準備發球';
       elBannerTag.className = 'event-tag serve';
-      elBannerHeadline.textContent = `第 ${rally.id} 球 · ${teamName} ${serverName} 1 號位準備發球`;
-      elBannerDetail.textContent = rally.summary || '拖曳滑鼠調整視角，或點擊球員切換第一／第三人稱視角';
+      elBannerHeadline.innerHTML = `第 ${rally.id} 球 · ${teamName} ${renderNameSpan(serverName, rally.serverId)} 1 號位準備發球`;
+      elBannerDetail.innerHTML = highlightNamesHtml(rally.summary || '拖曳滑鼠調整視角，或點擊球員切換第一／第三人稱視角');
     }
 
     pbpItems.forEach((item, idx) => {

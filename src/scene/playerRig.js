@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { TEAM_INFO } from '../data/players.js';
+import { getPlayerColor } from '../ui/nameHighlighter.js';
 
-function createPlayerLabelSprite(name, zone, teamAccent) {
+function createPlayerLabelSprite(name, zone, teamAccent, nameColor = '#f8fafc') {
   const canvas = document.createElement('canvas');
   canvas.width = 280;
   canvas.height = 84;
@@ -35,9 +36,10 @@ function createPlayerLabelSprite(name, zone, teamAccent) {
   ctx.textBaseline = 'middle';
   ctx.fillText(String(zone), 46, 43);
 
-  // Player name
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = '700 27px "Noto Sans TC", system-ui, sans-serif';
+  // Player name (bold + distinct player color, auto-scaled for longer labels)
+  const fontSize = name.length >= 6 ? 22 : name.length >= 4 ? 25 : 29;
+  ctx.fillStyle = nameColor;
+  ctx.font = `800 ${fontSize}px "Noto Sans TC", system-ui, sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(name, 76, 43);
@@ -285,7 +287,8 @@ export class PlayerRig {
     this.labelSprite = createPlayerLabelSprite(
       playerData.name,
       playerData.zone,
-      this.teamInfo.accent
+      this.teamInfo.accent,
+      getPlayerColor(playerData.id)
     );
     this.labelSprite.position.set(0, 2.22, 0);
     this.root.add(this.labelSprite);
@@ -318,7 +321,8 @@ export class PlayerRig {
     this.labelSprite = createPlayerLabelSprite(
       this.data.name,
       zone,
-      this.teamInfo.accent
+      this.teamInfo.accent,
+      getPlayerColor(this.data.id)
     );
     this.labelSprite.position.copy(oldPos);
     this.labelSprite.visible = oldVis;

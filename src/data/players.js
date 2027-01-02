@@ -1,4 +1,4 @@
-// Anonymized 30-player season roster (球員A .. 球員Z, 球員α .. 球員δ) across all 6 match dates
+// 30-player season roster across all 6 match dates (10/29, 11/26, 12/03, 12/10, 12/24, 12/31)
 // Supports per-date outfit overrides so players match their real match-day jerseys!
 
 export const TEAM_INFO = {
@@ -21,7 +21,7 @@ export const TEAM_INFO = {
 export const PLAYERS = {
   player_a: {
     id: 'player_a',
-    name: '球員A',
+    name: '皓',
     team: 'right',
     zone: 4,
     height: 1.82,
@@ -41,7 +41,7 @@ export const PLAYERS = {
   },
   player_b: {
     id: 'player_b',
-    name: '球員B',
+    name: '亭',
     team: 'left',
     zone: 2,
     height: 1.78,
@@ -61,7 +61,7 @@ export const PLAYERS = {
   },
   player_c: {
     id: 'player_c',
-    name: '球員C',
+    name: '軍',
     team: 'left',
     zone: 3,
     height: 1.80,
@@ -81,7 +81,7 @@ export const PLAYERS = {
   },
   player_d: {
     id: 'player_d',
-    name: '球員D',
+    name: '曉',
     team: 'left',
     zone: 6,
     height: 1.76,
@@ -101,7 +101,7 @@ export const PLAYERS = {
   },
   player_e: {
     id: 'player_e',
-    name: '球員E',
+    name: '培華',
     team: 'left',
     zone: 1,
     height: 1.81,
@@ -122,7 +122,7 @@ export const PLAYERS = {
   },
   player_f: {
     id: 'player_f',
-    name: '球員F',
+    name: '恩亦',
     team: 'left',
     zone: 4,
     height: 1.83,
@@ -143,7 +143,7 @@ export const PLAYERS = {
   },
   player_g: {
     id: 'player_g',
-    name: '球員G',
+    name: '建',
     team: 'right',
     zone: 6,
     height: 1.78,
@@ -163,7 +163,7 @@ export const PLAYERS = {
   },
   player_h: {
     id: 'player_h',
-    name: '球員H',
+    name: '伯瑜',
     team: 'right',
     zone: 2,
     height: 1.81,
@@ -183,7 +183,7 @@ export const PLAYERS = {
   },
   player_i: {
     id: 'player_i',
-    name: '球員I',
+    name: '萱',
     team: 'left',
     zone: 2,
     height: 1.67,
@@ -204,7 +204,7 @@ export const PLAYERS = {
   },
   player_j: {
     id: 'player_j',
-    name: '球員J',
+    name: '瓊',
     team: 'left',
     zone: 5,
     height: 1.65,
@@ -225,7 +225,7 @@ export const PLAYERS = {
   },
   player_k: {
     id: 'player_k',
-    name: '球員K',
+    name: 'Jack',
     team: 'right',
     zone: 1,
     height: 1.81,
@@ -245,7 +245,7 @@ export const PLAYERS = {
   },
   player_l: {
     id: 'player_l',
-    name: '球員L',
+    name: '凱',
     team: 'right',
     zone: 5,
     height: 1.79,
@@ -266,7 +266,7 @@ export const PLAYERS = {
   },
   player_m: {
     id: 'player_m',
-    name: '球員M',
+    name: '黃一翔',
     team: 'right',
     zone: 6,
     height: 1.79,
@@ -286,7 +286,7 @@ export const PLAYERS = {
   },
   player_n: {
     id: 'player_n',
-    name: '球員N',
+    name: '仲家',
     team: 'left',
     zone: 6,
     height: 1.80,
@@ -306,7 +306,7 @@ export const PLAYERS = {
   },
   player_o: {
     id: 'player_o',
-    name: '球員O',
+    name: '閔',
     team: 'right',
     zone: 4,
     height: 1.79,
@@ -326,7 +326,7 @@ export const PLAYERS = {
   },
   player_p: {
     id: 'player_p',
-    name: '球員P',
+    name: '柔',
     team: 'right',
     zone: 1,
     height: 1.66,
@@ -347,7 +347,7 @@ export const PLAYERS = {
   },
   player_q: {
     id: 'player_q',
-    name: '球員Q',
+    name: '導',
     team: 'right',
     zone: 4,
     height: 1.82,
@@ -368,7 +368,7 @@ export const PLAYERS = {
   },
   player_r: {
     id: 'player_r',
-    name: '球員R',
+    name: '柯小嫻',
     team: 'left',
     zone: 1,
     height: 1.66,
@@ -389,7 +389,7 @@ export const PLAYERS = {
   },
   player_s: {
     id: 'player_s',
-    name: '球員S',
+    name: '丹',
     team: 'right',
     zone: 3,
     height: 1.80,
@@ -409,7 +409,7 @@ export const PLAYERS = {
   },
   player_t: {
     id: 'player_t',
-    name: '球員T',
+    name: '潔',
     team: 'right',
     zone: 5,
     height: 1.66,
@@ -430,7 +430,7 @@ export const PLAYERS = {
   },
   player_u: {
     id: 'player_u',
-    name: '球員U',
+    name: '群',
     team: 'left',
     zone: 4,
     height: 1.82,
@@ -450,7 +450,7 @@ export const PLAYERS = {
   },
   player_v: {
     id: 'player_v',
-    name: '球員V',
+    name: '念華',
     team: 'left',
     zone: 1,
     height: 1.79,
@@ -470,7 +470,7 @@ export const PLAYERS = {
   },
   player_w: {
     id: 'player_w',
-    name: '球員W',
+    name: '臨打1029B',
     team: 'right',
     zone: 4,
     height: 1.78,
@@ -490,7 +490,7 @@ export const PLAYERS = {
   },
   player_x: {
     id: 'player_x',
-    name: '球員X',
+    name: 'Tony',
     team: 'right',
     zone: 2,
     height: 1.79,
@@ -510,7 +510,7 @@ export const PLAYERS = {
   },
   player_y: {
     id: 'player_y',
-    name: '球員Y',
+    name: '臨打1029A',
     team: 'left',
     zone: 2,
     height: 1.78,
@@ -530,7 +530,7 @@ export const PLAYERS = {
   },
   player_z: {
     id: 'player_z',
-    name: '球員Z',
+    name: '勝安',
     team: 'left',
     zone: 5,
     height: 1.81,
@@ -550,7 +550,7 @@ export const PLAYERS = {
   },
   player_alpha: {
     id: 'player_alpha',
-    name: '球員α',
+    name: '威揚',
     team: 'right',
     zone: 1,
     height: 1.80,
@@ -570,7 +570,7 @@ export const PLAYERS = {
   },
   player_beta: {
     id: 'player_beta',
-    name: '球員β',
+    name: '欸冷',
     team: 'left',
     zone: 3,
     height: 1.78,
@@ -591,7 +591,7 @@ export const PLAYERS = {
   },
   player_gamma: {
     id: 'player_gamma',
-    name: '球員γ',
+    name: '家君',
     team: 'right',
     zone: 5,
     height: 1.65,
@@ -612,7 +612,7 @@ export const PLAYERS = {
   },
   player_delta: {
     id: 'player_delta',
-    name: '球員δ',
+    name: 'Rohnie',
     team: 'left',
     zone: 1,
     height: 1.79,

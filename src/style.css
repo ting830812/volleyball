@@ -2855,3 +2855,18 @@ body,
     padding: 8px 10px;
   }
 }
+
+/* Global bold distinct-color player name highlighting */
+.pname-hl {
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.pname-pill {
+  font-weight: 800 !important;
+}
+
+.ff-slash {
+  color: var(--text-sub);
+  font-weight: 600;
+}
