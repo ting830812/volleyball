@@ -3055,8 +3055,18 @@ body,
 
 .lff-skill-card {
   position: relative;
-  cursor: help;
+  cursor: pointer;
   outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.lff-skill-card:hover {
+  background: rgba(30, 41, 59, 0.72);
+}
+
+.lff-skill-card.tip-open {
+  border-color: rgba(250, 204, 21, 0.65);
+  background: rgba(250, 204, 21, 0.08);
 }
 
 .lff-skill-head {
@@ -3077,6 +3087,12 @@ body,
   white-space: nowrap;
 }
 
+.lff-skill-card.tip-open .lff-info-badge {
+  color: #fef08a;
+  background: rgba(250, 204, 21, 0.2);
+  border-color: rgba(250, 204, 21, 0.55);
+}
+
 .lff-tooltip {
   display: none;
   margin-top: 6px;
@@ -3091,8 +3107,6 @@ body,
   z-index: 20;
 }
 
-.lff-skill-card:hover .lff-tooltip,
-.lff-skill-card:focus .lff-tooltip,
 .lff-skill-card.tip-open .lff-tooltip {
   display: block;
 }

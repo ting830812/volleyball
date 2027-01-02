@@ -810,7 +810,7 @@ export class StatsView {
 
     const renderSkills = () => `
       <div class="lff-group">
-        ${showAll ? '<div class="lff-group-title">👑 單項技術王（滑鼠移上或點擊卡片查看計算方式）</div>' : '<div class="lff-tip-note">💡 滑鼠移至卡片上方（手機請點擊卡片）即可檢視計算公式與前 3 名排行；最低出賽門檻 ≥10 局</div>'}
+        ${showAll ? '<div class="lff-group-title">👑 單項技術王（點擊卡片查看計算方式，再點一下收起）</div>' : '<div class="lff-tip-note">💡 點擊任一卡片即可展開計算公式與前 3 名排行，再點一下即可關閉；最低出賽門檻 ≥10 局</div>'}
         <div class="lff-cards-grid cols-5">
           ${lf.skillKings
             .map((sk) => {
@@ -819,10 +819,10 @@ export class StatsView {
                 .map((r, i) => `#${i + 2} ${renderNameSpan(r.name)} (${fmtSigned(r.score)})`)
                 .join(' · ');
               return `
-                <div class="ff-card lff-skill-card tone-${sk.tone}" tabindex="0">
+                <div class="ff-card lff-skill-card tone-${sk.tone}">
                   <div class="lff-skill-head">
                     <span class="ff-card-title">${sk.icon} ${sk.title}</span>
-                    <span class="lff-info-badge" title="${sk.formula}">ⓘ 公式</span>
+                    <span class="lff-info-badge">ⓘ 公式</span>
                   </div>
                   <div class="ff-card-main">
                     <span class="ff-card-who">${joinNames(sk.winners)}</span>
@@ -1022,12 +1022,20 @@ export class StatsView {
       this.elLeagueFfBody.innerHTML = renderOthers();
     }
 
-    // Mobile tap-to-toggle formula tooltip on skill cards
+    // Click-to-toggle formula tooltip on skill cards (click again to close)
     this.elLeagueFfBody.querySelectorAll('.lff-skill-card').forEach((card) => {
       card.addEventListener('click', () => {
         const wasOpen = card.classList.contains('tip-open');
-        this.elLeagueFfBody.querySelectorAll('.lff-skill-card.tip-open').forEach((c) => c.classList.remove('tip-open'));
-        if (!wasOpen) card.classList.add('tip-open');
+        this.elLeagueFfBody.querySelectorAll('.lff-skill-card.tip-open').forEach((c) => {
+          c.classList.remove('tip-open');
+          const b = c.querySelector('.lff-info-badge');
+          if (b) b.textContent = 'ⓘ 公式';
+        });
+        if (!wasOpen) {
+          card.classList.add('tip-open');
+          const b = card.querySelector('.lff-info-badge');
+          if (b) b.textContent = '✕ 收起';
+        }
       });
     });
 
