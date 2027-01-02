@@ -4,7 +4,7 @@
 // each +1/+0.5/-0.5/-1 point, with inline clip preview, MP4 download, and 3D Replay jump!
 
 import seasonStats from '../data/seasonStats.json';
-import { computeAllFunFacts } from '../data/funFacts.js';
+import { computeAllFunFacts, computeLeagueFunFacts } from '../data/funFacts.js';
 import { getPlayerColor, highlightNamesHtml, renderNamePill, renderNameSpan } from './nameHighlighter.js';
 
 export const EVENT_META = {
@@ -110,6 +110,10 @@ export class StatsView {
     this.ffSortDir = 'desc';
     this.funFactsMap = null;
 
+    // Top-level League Fun Facts tab ('court' | 'skills' | 'pairs' | 'others' | 'all')
+    this.leagueFfTab = 'court';
+    this.leagueFunFacts = null;
+
     this.rendered = false;
   }
 
@@ -117,7 +121,9 @@ export class StatsView {
     if (this.rendered) return;
     this.rendered = true;
     this.funFactsMap = computeAllFunFacts(this.data);
+    this.leagueFunFacts = computeLeagueFunFacts(this.data);
     this.renderShell();
+    this.renderLeagueFunFacts();
     this.renderLeaderboard();
     this.renderHallOfFame();
     this.renderPlayerDetail();
@@ -184,26 +190,46 @@ export class StatsView {
 
       <div class="stats-scroll-body">
         <div class="stats-container">
-          <!-- Season KPI Overview (3 balanced cards) -->
-          <section class="stats-kpi-grid">
-            <div class="kpi-card glass">
-              <div class="kpi-label">涵蓋賽事</div>
-              <div class="kpi-val">${d.totalMatches} 場 / ${d.totalSets} 局</div>
-              <div class="kpi-sub">${dateSetsJoined}</div>
-            </div>
-            <div class="kpi-card glass">
-              <div class="kpi-label">總紀錄回合</div>
-              <div class="kpi-val">${d.totalRallies} 球</div>
-              <div class="kpi-sub">總比數 左 ${d.totalScoreLeft} : ${d.totalScoreRight} 右</div>
-            </div>
-            <button type="button" class="kpi-card glass kpi-clickable" id="open-rules-btn" title="點擊查看完整統一計分標準">
-              <div class="kpi-label-row">
-                <span class="kpi-label">計分規則說明</span>
-                <span class="kpi-link-pill">查看詳細標準 ↗</span>
+          <!-- Top Unified Fun Facts & Overview Hub -->
+          <section class="stats-card glass league-ff-hub" id="league-funfacts-section">
+            <div class="lff-hub-head">
+              <div>
+                <h2>🏆 趣味統計</h2>
+                <p class="stats-hint">全系列 ${d.totalMatches} 場 ${d.totalSets} 局即時動態統計（新增場次時自動更新）</p>
               </div>
-              <div class="kpi-val small">死球事件 ±1.0 ＋ 過程事件 ±0.5</div>
-              <div class="kpi-sub">點擊檢視 15 項事件定義與判定一致性約定</div>
-            </button>
+              <div class="lff-tabs" id="lff-tabs" role="tablist">
+                <button class="lff-tab-btn active" data-lff-tab="court" role="tab">🏟️ 場地統計</button>
+                <button class="lff-tab-btn" data-lff-tab="skills" role="tab">👑 單項技術王</button>
+                <button class="lff-tab-btn" data-lff-tab="pairs" role="tab">🤝 雙人統計</button>
+                <button class="lff-tab-btn" data-lff-tab="others" role="tab">🔥 其他紀錄</button>
+                <button class="lff-tab-btn all-btn" data-lff-tab="all" role="tab">📋 展開全部</button>
+              </div>
+            </div>
+
+            <!-- Season KPI Overview + Scoring Rules -->
+            <div class="stats-kpi-grid">
+              <div class="kpi-card glass">
+                <div class="kpi-label">涵蓋賽事</div>
+                <div class="kpi-val">${d.totalMatches} 場 / ${d.totalSets} 局</div>
+                <div class="kpi-sub">${dateSetsJoined}</div>
+              </div>
+              <div class="kpi-card glass">
+                <div class="kpi-label">總紀錄回合</div>
+                <div class="kpi-val">${d.totalRallies} 球</div>
+                <div class="kpi-sub">總比數 左 ${d.totalScoreLeft} : ${d.totalScoreRight} 右</div>
+              </div>
+              <button type="button" class="kpi-card glass kpi-clickable" id="open-rules-btn" title="點擊查看完整統一計分標準">
+                <div class="kpi-label-row">
+                  <span class="kpi-label">計分規則說明</span>
+                  <span class="kpi-link-pill">查看詳細標準 ↗</span>
+                </div>
+                <div class="kpi-val small">死球事件 ±1.0 ＋ 過程事件 ±0.5</div>
+                <div class="kpi-sub">點擊檢視 15 項事件定義與判定一致性約定</div>
+              </button>
+            </div>
+
+            <!-- Dynamic League Fun Facts Content -->
+            <div id="league-funfacts-body" class="lff-body"></div>
           </section>
 
           <!-- Selected Player Deep-Dive & Rally-by-Rally Attribution -->
@@ -412,6 +438,7 @@ export class StatsView {
     this.elPlayerSelect = this.root.querySelector('#stats-player-select');
     this.elDetailSection = this.root.querySelector('#stats-detail-section');
     this.elDetailContainer = this.root.querySelector('#stats-player-detail');
+    this.elLeagueFfBody = this.root.querySelector('#league-funfacts-body');
     this.elLeaderboardBody = this.root.querySelector('#stats-leaderboard-body');
     this.elHofGrid = this.root.querySelector('#stats-hof-grid');
 
@@ -435,6 +462,16 @@ export class StatsView {
 
     this.root.querySelector('#stats-back-btn').addEventListener('click', () => {
       if (this.onBackToReplay) this.onBackToReplay();
+    });
+
+    this.root.querySelectorAll('.lff-tab-btn[data-lff-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.leagueFfTab = btn.dataset.lffTab;
+        this.root.querySelectorAll('.lff-tab-btn').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        this.renderLeagueFunFacts();
+      });
     });
 
     this.root.querySelector('#open-rules-btn').addEventListener('click', () => this.openRulesModal());
@@ -568,7 +605,7 @@ export class StatsView {
     const meta = EVENT_META[ev.code] || { label: ev.code };
     this.activeModalEvent = ev;
     this.elClipTitle.textContent = `🎬 ${ev.dateLabel} · Set ${ev.setNum} · 第 ${ev.rallyNum} 球`;
-    this.elClipSub.textContent = `${meta.label} (${fmtSigned(ev.delta)}) · 比分 ${ev.scoreAfter}`;
+    this.elClipSub.textContent = ev.customSub || `${meta.label} (${fmtSigned(ev.delta)}) · 比分 ${ev.scoreAfter}`;
     this.elClipNote.innerHTML = highlightNamesHtml(ev.note || ev.pbp || '');
     this.elClipVideo.src = ev.clipUrl;
     this.elClipVideo.load();
@@ -680,6 +717,342 @@ export class StatsView {
     if (key in p) return p[key];
     if (p.breakdown && key in p.breakdown) return p.breakdown[key];
     return 0;
+  }
+
+  renderLeagueFunFacts() {
+    if (!this.elLeagueFfBody) return;
+    if (!this.leagueFunFacts) {
+      this.leagueFunFacts = computeLeagueFunFacts(this.data);
+    }
+    const lf = this.leagueFunFacts;
+    const tab = this.leagueFfTab;
+    const showAll = tab === 'all';
+
+    const joinNames = (list, sep = '、') =>
+      list.length ? list.map((x) => renderNameSpan(x.name || x.playerName)).join(sep) : '—';
+
+    const joinPairNames = (list, sep = ' ＋ ') =>
+      list.length
+        ? list
+            .map((x) => `${renderNameSpan(x.aName)}${sep}${renderNameSpan(x.bName)}`)
+            .join('<span class="ff-slash"> ／ </span>')
+        : '—';
+
+    const joinDirectedPairs = (list, arrow = ' → ') =>
+      list.length
+        ? list
+            .map((x) => `${renderNameSpan(x.fromName)}<span class="ff-slash">${arrow}</span>${renderNameSpan(x.toName)}`)
+            .join('<span class="ff-slash"> ／ </span>')
+        : '—';
+
+    const renderCourt = () => {
+      const c = lf.court;
+      const lPct = c.leftWr != null ? c.leftWr : 50;
+      const rPct = c.rightWr != null ? c.rightWr : 50;
+      const bl = c.bestLeft;
+      const br = c.bestRight;
+      const bg = c.biggestGap;
+      const bg0 = bg[0];
+      return `
+        <div class="lff-group">
+          ${showAll ? '<div class="lff-group-title">🏟️ 場地統計</div>' : ''}
+          <div class="lff-court-banner">
+            <div class="lff-court-row">
+              <div class="lff-court-side left">
+                <span class="lff-side-lbl">◀ 左半場</span>
+                <strong class="lff-side-pct pos">${c.leftWr != null ? `${c.leftWr.toFixed(1)}%` : '—'}</strong>
+                <span class="lff-side-sub">${c.leftWins} 勝 · ${c.leftPts} 分</span>
+              </div>
+              <div class="lff-court-mid">
+                <span>全 ${c.totalSets} 局${c.draws ? `（含 ${c.draws} 和）` : ''}</span>
+              </div>
+              <div class="lff-court-side right">
+                <span class="lff-side-sub">${c.rightWins} 勝 · ${c.rightPts} 分</span>
+                <strong class="lff-side-pct ${c.rightWr != null && c.rightWr >= 50 ? 'pos' : 'neg'}">${c.rightWr != null ? `${c.rightWr.toFixed(1)}%` : '—'}</strong>
+                <span class="lff-side-lbl">右半場 ▶</span>
+              </div>
+            </div>
+            <div class="lff-split-bar">
+              <div class="lff-split-left" style="width:${lPct.toFixed(1)}%"></div>
+              <div class="lff-split-right" style="width:${rPct.toFixed(1)}%"></div>
+            </div>
+          </div>
+
+          <div class="lff-cards-grid cols-3">
+            <div class="ff-card tone-pos">
+              <div class="ff-card-title">◀ 左半場勝率王（左場 ≥6 局）</div>
+              <div class="ff-card-main">
+                <span class="ff-card-who">${joinNames(bl)}</span>
+                <span class="ff-card-stat">${bl[0] ? `${bl[0].lWr.toFixed(1)}%` : '—'}</span>
+              </div>
+              <div class="ff-card-sub">${bl.map((x) => `${renderNameSpan(x.name)} 左場 ${fmtWld(x.lw, x.ll, x.ld)}`).join(' ｜ ') || '樣本不足'}</div>
+            </div>
+            <div class="ff-card tone-sky">
+              <div class="ff-card-title">▶ 右半場勝率王（右場 ≥6 局）</div>
+              <div class="ff-card-main">
+                <span class="ff-card-who">${joinNames(br)}</span>
+                <span class="ff-card-stat">${br[0] ? `${br[0].rWr.toFixed(1)}%` : '—'}</span>
+              </div>
+              <div class="ff-card-sub">${br.map((x) => `${renderNameSpan(x.name)} 右場 ${fmtWld(x.rw, x.rl, x.rd)}`).join(' ｜ ') || '樣本不足'}</div>
+            </div>
+            <div class="ff-card tone-gold">
+              <div class="ff-card-title">⚖️ 左右半場反差王（雙側 ≥5 局）</div>
+              <div class="ff-card-main">
+                <span class="ff-card-who">${joinNames(bg)}</span>
+                <span class="ff-card-stat">${bg0 ? `差 ${bg0.absGap.toFixed(1)}%` : '—'}</span>
+              </div>
+              <div class="ff-card-sub">${bg0 ? `左場 ${bg0.lWr.toFixed(1)}% (${fmtWld(bg0.lw, bg0.ll, bg0.ld)}) vs 右場 ${bg0.rWr.toFixed(1)}% (${fmtWld(bg0.rw, bg0.rl, bg0.rd)})` : '樣本不足'}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
+    const renderSkills = () => `
+      <div class="lff-group">
+        ${showAll ? '<div class="lff-group-title">👑 單項技術王（滑鼠移上或點擊卡片查看計算方式）</div>' : '<div class="lff-tip-note">💡 滑鼠移至卡片上方（手機請點擊卡片）即可檢視計算公式與前 3 名排行；最低出賽門檻 ≥10 局</div>'}
+        <div class="lff-cards-grid cols-5">
+          ${lf.skillKings
+            .map((sk) => {
+              const w0 = sk.winners[0];
+              const runnerText = sk.runnerUps
+                .map((r, i) => `#${i + 2} ${renderNameSpan(r.name)} (${fmtSigned(r.score)})`)
+                .join(' · ');
+              return `
+                <div class="ff-card lff-skill-card tone-${sk.tone}" tabindex="0">
+                  <div class="lff-skill-head">
+                    <span class="ff-card-title">${sk.icon} ${sk.title}</span>
+                    <span class="lff-info-badge" title="${sk.formula}">ⓘ 公式</span>
+                  </div>
+                  <div class="ff-card-main">
+                    <span class="ff-card-who">${joinNames(sk.winners)}</span>
+                    <span class="ff-card-stat">${w0 ? fmtSigned(w0.score) : '—'}</span>
+                  </div>
+                  <div class="ff-card-sub">${w0 ? w0.detail : '樣本不足'}</div>
+                  <div class="lff-tooltip">
+                    <div class="lff-tt-formula"><strong>計算方式：</strong>${sk.formula}</div>
+                    <div class="lff-tt-meta">最低門檻：出賽 ≥${sk.minSets} 局</div>
+                    ${runnerText ? `<div class="lff-tt-runners">緊追在後：${runnerText}</div>` : ''}
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+
+    const renderPairs = () => {
+      const pr = lf.pairs;
+      const pCards = [
+        {
+          icon: '👯',
+          title: '最常同隊',
+          whoHtml: joinPairNames(pr.mostTeammate),
+          stat: pr.mostTeammate[0] ? `${pr.mostTeammate[0].n} 局` : '—',
+          sub: pr.mostTeammate[0] ? `${fmtWld(pr.mostTeammate[0].w, pr.mostTeammate[0].l, pr.mostTeammate[0].d)} · 勝率 ${fmtWr(pr.mostTeammate[0].w, pr.mostTeammate[0].l)}` : '—',
+          tone: 'sky',
+        },
+        {
+          icon: '🧲',
+          title: '最少同隊（同場 ≥3 天）',
+          whoHtml: joinPairNames(pr.leastTeammate),
+          stat: pr.leastTeammate[0] ? `僅 ${pr.leastTeammate[0].tmN} 局` : '—',
+          sub: pr.leastTeammate[0] ? `同場 ${pr.leastTeammate[0].sharedDays} 天卻當對手高達 ${pr.leastTeammate[0].opN} 局` : '—',
+          tone: 'gold',
+        },
+        {
+          icon: '🔗',
+          title: '最常站隔壁',
+          whoHtml: joinPairNames(pr.mostAdjacent, ' ↔ '),
+          stat: pr.mostAdjacent[0] ? `${pr.mostAdjacent[0].n} 局` : '—',
+          sub: pr.mostAdjacent[0] ? `${fmtWld(pr.mostAdjacent[0].w, pr.mostAdjacent[0].l, pr.mostAdjacent[0].d)} · 勝率 ${fmtWr(pr.mostAdjacent[0].w, pr.mostAdjacent[0].l)}` : '—',
+          tone: 'cyan',
+        },
+        {
+          icon: '📐',
+          title: '最少站隔壁（同隊 ≥6 局 · 排除女-女）',
+          whoHtml: joinPairNames(pr.leastAdjacent, ' ↔ '),
+          stat: pr.leastAdjacent[0] ? `僅 ${pr.leastAdjacent[0].adN} 次` : '—',
+          sub: pr.leastAdjacent[0] ? `共同隊 ${pr.leastAdjacent[0].tmN} 局幾乎都站對角線` : '—',
+          tone: 'purple',
+        },
+        {
+          icon: '🔥',
+          title: '同隊勝率最高（≥6 局）',
+          whoHtml: joinPairNames(pr.bestTeammateWr),
+          stat: pr.bestTeammateWr[0] ? `${pr.bestTeammateWr[0].wr.toFixed(1)}%` : '—',
+          sub: pr.bestTeammateWr.map((x) => `${fmtWld(x.w, x.l, x.d)} (${x.n}局)`).join(' ｜ ') || '—',
+          tone: 'pos',
+        },
+        {
+          icon: '🚧',
+          title: '同隊勝率最低（≥6 局）',
+          whoHtml: joinPairNames(pr.worstTeammateWr),
+          stat: pr.worstTeammateWr[0] ? `${pr.worstTeammateWr[0].wr.toFixed(1)}%` : '—',
+          sub: pr.worstTeammateWr.map((x) => `${fmtWld(x.w, x.l, x.d)} (${x.n}局)`).join(' ｜ ') || '—',
+          tone: 'neg',
+        },
+        {
+          icon: '⭐',
+          title: '站隔壁勝率最高（≥4 局）',
+          whoHtml: joinPairNames(pr.bestAdjacentWr, ' ↔ '),
+          stat: pr.bestAdjacentWr[0] ? `${pr.bestAdjacentWr[0].wr.toFixed(1)}%` : '—',
+          sub: pr.bestAdjacentWr.map((x) => `${fmtWld(x.w, x.l, x.d)} (${x.n}局)`).join(' ｜ ') || '—',
+          tone: 'pos',
+        },
+        {
+          icon: '🌧️',
+          title: '站隔壁勝率最低（≥4 局）',
+          whoHtml: joinPairNames(pr.worstAdjacentWr, ' ↔ '),
+          stat: pr.worstAdjacentWr[0] ? `${pr.worstAdjacentWr[0].wr.toFixed(1)}%` : '—',
+          sub: pr.worstAdjacentWr.map((x) => `${fmtWld(x.w, x.l, x.d)} (${x.n}局)`).join(' ｜ ') || '—',
+          tone: 'neg',
+        },
+        {
+          icon: '🎯',
+          title: '最佳舉攻連線（舉球 → 攻擊得分）',
+          whoHtml: joinDirectedPairs(pr.bestAssistKill, ' → '),
+          stat: pr.bestAssistKill[0] ? `${pr.bestAssistKill[0].count} 次` : '—',
+          sub: '同一回合直接助攻得分次數全場最多',
+          tone: 'gold',
+        },
+        {
+          icon: '🧱',
+          title: '攻擊最常被誰攔網（頭號天敵）',
+          whoHtml: joinDirectedPairs(pr.mostBlockedPair, ' 攔死 '),
+          stat: pr.mostBlockedPair[0] ? `${pr.mostBlockedPair[0].count} 次` : '—',
+          sub: '單一攔網手正面封殺同一攻擊手最多次',
+          tone: 'neg',
+        },
+      ];
+
+      return `
+        <div class="lff-group">
+          ${showAll ? '<div class="lff-group-title">🤝 雙人統計</div>' : ''}
+          <div class="lff-cards-grid cols-2">
+            ${pCards
+              .map(
+                (c) => `
+                  <div class="ff-card tone-${c.tone}">
+                    <div class="ff-card-title">${c.icon} ${c.title}</div>
+                    <div class="ff-card-main">
+                      <span class="ff-card-who">${c.whoHtml}</span>
+                      <span class="ff-card-stat">${c.stat}</span>
+                    </div>
+                    <div class="ff-card-sub">${c.sub}</div>
+                  </div>
+                `
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    const renderOthers = () => {
+      const ot = lf.others;
+      const sr = ot.longestServeRun;
+      const lr = ot.longestRally;
+      const bw = ot.bestOverallWr;
+      const ww = ot.worstOverallWr;
+      return `
+        <div class="lff-group">
+          ${showAll ? '<div class="lff-group-title">🔥 其他紀錄</div>' : ''}
+          <div class="lff-cards-grid cols-2">
+            <div class="ff-card tone-gold">
+              <div class="ff-card-title">🔥 最長連續發球得分</div>
+              <div class="ff-card-main">
+                <span class="ff-card-who">${joinNames(sr)}</span>
+                <span class="ff-card-stat">${sr[0] ? `連得 ${sr[0].count} 分` : '—'}</span>
+              </div>
+              <div class="ff-card-sub">${sr.map((x) => `${renderNameSpan(x.playerName)}：${x.dateLabel} Set ${x.setNum} (R${x.startRally}–R${x.endRally})`).join(' ｜ ') || '—'}</div>
+            </div>
+
+            <div class="ff-card tone-cyan">
+              <div class="ff-card-title">⏱️ 史上最長回合</div>
+              <div class="ff-card-main">
+                <span class="ff-card-who">${lr ? `${lr.dateLabel} · Set ${lr.setNum} · 第 ${lr.rallyNum} 球` : '—'}</span>
+                <span class="ff-card-stat">${lr ? `${lr.durationSec} 秒` : '—'}</span>
+              </div>
+              <div class="lff-rally-foot">
+                <span class="ff-card-sub">${lr ? `激戰 ${lr.touchesCount} 觸球 · 比分 ${lr.scoreAfter} (${lr.winner}勝)` : '—'}</span>
+                ${
+                  lr
+                    ? `<div class="lff-rally-btns">
+                         <button class="replay-jump-btn" id="lff-longest-3d">▶ 3D 重播</button>
+                         ${lr.clipUrl ? '<button class="video-jump-btn" id="lff-longest-clip">🎬 看原片</button>' : ''}
+                       </div>`
+                    : ''
+                }
+              </div>
+            </div>
+
+            <div class="ff-card tone-pos">
+              <div class="ff-card-title">🍀 綜合勝率最高（≥10 局）</div>
+              <div class="ff-card-main">
+                <span class="ff-card-who">${joinNames(bw)}</span>
+                <span class="ff-card-stat">${bw[0] ? `${bw[0].wr.toFixed(1)}%` : '—'}</span>
+              </div>
+              <div class="ff-card-sub">${bw.map((x) => `${fmtWld(x.w, x.l, x.d)} · 實戰 ${x.sets} 局 · 局均 ${fmtSigned(x.advPerSet, 2)}`).join(' ｜ ') || '—'}</div>
+            </div>
+
+            <div class="ff-card tone-neg">
+              <div class="ff-card-title">💔 綜合勝率最低（≥10 局）</div>
+              <div class="ff-card-main">
+                <span class="ff-card-who">${joinNames(ww)}</span>
+                <span class="ff-card-stat">${ww[0] ? `${ww[0].wr.toFixed(1)}%` : '—'}</span>
+              </div>
+              <div class="ff-card-sub">${ww.map((x) => `${fmtWld(x.w, x.l, x.d)} · 實戰 ${x.sets} 局 · 局均 ${fmtSigned(x.advPerSet, 2)}`).join(' ｜ ') || '—'}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
+    if (showAll) {
+      this.elLeagueFfBody.innerHTML = renderCourt() + renderSkills() + renderPairs() + renderOthers();
+    } else if (tab === 'court') {
+      this.elLeagueFfBody.innerHTML = renderCourt();
+    } else if (tab === 'skills') {
+      this.elLeagueFfBody.innerHTML = renderSkills();
+    } else if (tab === 'pairs') {
+      this.elLeagueFfBody.innerHTML = renderPairs();
+    } else {
+      this.elLeagueFfBody.innerHTML = renderOthers();
+    }
+
+    // Mobile tap-to-toggle formula tooltip on skill cards
+    this.elLeagueFfBody.querySelectorAll('.lff-skill-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const wasOpen = card.classList.contains('tip-open');
+        this.elLeagueFfBody.querySelectorAll('.lff-skill-card.tip-open').forEach((c) => c.classList.remove('tip-open'));
+        if (!wasOpen) card.classList.add('tip-open');
+      });
+    });
+
+    const lr = lf.others.longestRally;
+    const btn3d = this.elLeagueFfBody.querySelector('#lff-longest-3d');
+    if (btn3d && lr) {
+      btn3d.addEventListener('click', () => {
+        if (this.onJumpToReplay) this.onJumpToReplay(lr.setKey, lr.rallyNum);
+      });
+    }
+    const btnClip = this.elLeagueFfBody.querySelector('#lff-longest-clip');
+    if (btnClip && lr?.clipUrl) {
+      btnClip.addEventListener('click', () => {
+        this.openVideoModal({
+          date: lr.date,
+          dateLabel: lr.dateLabel,
+          setNum: lr.setNum,
+          rallyNum: lr.rallyNum,
+          scoreAfter: lr.scoreAfter,
+          customSub: `史上最長回合 · 激戰 ${lr.durationSec} 秒 (${lr.touchesCount} 觸球) · 比分 ${lr.scoreAfter}`,
+          note: lr.note,
+          clipUrl: lr.clipUrl,
+        });
+      });
+    }
   }
 
   renderLeaderboard() {
