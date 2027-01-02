@@ -119,7 +119,8 @@ export class StatsView {
     const d = this.data;
     const dateLabelsJoined = d.matches.map((m) => m.dateLabel).join(' · ');
     const dateSetsJoined = d.matches.map((m) => `${m.dateLabel} (${m.totalSets})`).join(' · ');
-    const lastAnonLetter = String.fromCharCode(64 + d.totalPlayers);
+    const ANON_SYMBOLS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZαβγδεζηθικλμνξοπρστυφχψω';
+    const lastAnonLetter = ANON_SYMBOLS[d.totalPlayers - 1] || `#${d.totalPlayers}`;
     const matchDateCols = d.matches.map((m) => `<th>${m.dateLabel}</th>`).join('');
     this.root.innerHTML = `
       <div class="stats-topbar glass">
