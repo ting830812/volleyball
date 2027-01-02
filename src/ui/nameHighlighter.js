@@ -1,50 +1,13 @@
-// Assigns every player a distinct, high-contrast signature color on dark UI surfaces
-// and highlights every player mention in bold + color across the entire site.
+// Highlights every player name mention across the entire site with a single
+// unified high-contrast color + bold + underline for clean readability.
 
 import { PLAYERS } from '../data/players.js';
 
-// 30 distinct bright readable colors tailored for dark slate/navy backgrounds
-export const PLAYER_COLORS = {
-  player_a: '#38bdf8',     // 皓 - Sky
-  player_b: '#facc15',     // 亭 - Gold
-  player_c: '#fb7185',     // 軍 - Rose
-  player_d: '#34d399',     // 曉 - Emerald
-  player_e: '#c084fc',     // 培華 - Purple
-  player_f: '#fb923c',     // 恩亦 - Orange
-  player_g: '#22d3ee',     // 建 - Cyan
-  player_h: '#a3e635',     // 伯瑜 - Lime
-  player_i: '#f472b6',     // 萱 - Pink
-  player_j: '#fde047',     // 瓊 - Bright Yellow
-  player_k: '#f87171',     // Jack - Coral Red
-  player_l: '#2dd4bf',     // 凱 - Teal
-  player_m: '#818cf8',     // 黃一翔 - Indigo
-  player_n: '#fbbf24',     // 仲家 - Amber
-  player_o: '#4ade80',     // 閔 - Green
-  player_p: '#f9a8d4',     // 柔 - Soft Pink
-  player_q: '#60a5fa',     // 導 - Blue
-  player_r: '#e879f9',     // 柯小嫻 - Fuchsia
-  player_s: '#fdba74',     // 丹 - Peach
-  player_t: '#67e8f9',     // 潔 - Ice Cyan
-  player_u: '#a78bfa',     // 群 - Violet
-  player_v: '#5eead4',     // 念華 - Mint Teal
-  player_w: '#bef264',     // 臨打1029B - Yellow-Green
-  player_x: '#fca5a5',     // Tony - Salmon
-  player_y: '#7dd3fc',     // 臨打1029A - Light Sky
-  player_z: '#86efac',     // 勝安 - Mint Green
-  player_alpha: '#d8b4fe', // 威揚 - Lavender
-  player_beta: '#fcd34d',  // 欸冷 - Warm Yellow
-  player_gamma: '#fda4af', // 家君 - Blush Rose
-  player_delta: '#93c5fd', // Rohnie - Periwinkle
-};
+export const UNIFIED_NAME_COLOR = '#fde047';
 
-const NAME_TO_COLOR = new Map();
 const ALL_NAMES = [];
-
-for (const [id, p] of Object.entries(PLAYERS)) {
-  if (!p?.name) continue;
-  const color = PLAYER_COLORS[id] || '#fde047';
-  NAME_TO_COLOR.set(p.name, color);
-  ALL_NAMES.push(p.name);
+for (const p of Object.values(PLAYERS)) {
+  if (p?.name) ALL_NAMES.push(p.name);
 }
 
 // Match longer names first (e.g., 臨打1029B before shorter tokens)
@@ -66,31 +29,26 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-export function getPlayerColor(idOrName) {
-  if (!idOrName) return '#fde047';
-  if (PLAYER_COLORS[idOrName]) return PLAYER_COLORS[idOrName];
-  if (NAME_TO_COLOR.has(idOrName)) return NAME_TO_COLOR.get(idOrName);
-  return '#fde047';
+export function getPlayerColor() {
+  return UNIFIED_NAME_COLOR;
 }
 
-export function renderNameSpan(name, id = null) {
+export function renderNameSpan(name) {
   if (!name) return '';
-  const color = getPlayerColor(id || name);
-  return `<strong class="pname-hl" style="color:${color}">${escapeHtml(name)}</strong>`;
+  return `<strong class="pname-hl">${escapeHtml(name)}</strong>`;
 }
 
-export function renderNamePill(name, id = null) {
+export function renderNamePill(name) {
   if (!name) return '';
-  const color = getPlayerColor(id || name);
-  return `<span class="player-avatar-pill pname-pill" style="color:${color};border-color:${color}55;background:${color}1a">${escapeHtml(name)}</span>`;
+  return `<span class="player-avatar-pill pname-pill">${escapeHtml(name)}</span>`;
 }
 
-// Guard against known non-name Chinese compound words for 1-char nicknames
+// Guard against known non-name Chinese compound words & ASCII word boundaries
 function isFalsePositiveMatch(rawText, match, offset) {
   const prev = offset > 0 ? rawText[offset - 1] : '';
   const next = offset + match.length < rawText.length ? rawText[offset + match.length] : '';
 
-  // Latin nicknames must respect ASCII letter boundaries
+  // Latin nicknames (Ting, Jack, Tony, Rohnie) must respect ASCII letter boundaries
   if (/^[A-Za-z]+$/.test(match)) {
     if (/[A-Za-z]/.test(prev) || /[A-Za-z]/.test(next)) return true;
   }
@@ -111,7 +69,7 @@ function isFalsePositiveMatch(rawText, match, offset) {
 }
 
 /**
- * Escapes HTML and highlights every player name mention in bold + distinct player color.
+ * Escapes HTML and highlights every player name mention with unified color + bold + underline.
  */
 export function highlightNamesHtml(text) {
   if (text == null || text === '') return '';
@@ -127,8 +85,7 @@ export function highlightNamesHtml(text) {
     if (isFalsePositiveMatch(raw, match, idx)) continue;
 
     out += escapeHtml(raw.slice(lastIndex, idx));
-    const color = getPlayerColor(match);
-    out += `<strong class="pname-hl" style="color:${color}">${escapeHtml(match)}</strong>`;
+    out += `<strong class="pname-hl">${escapeHtml(match)}</strong>`;
     lastIndex = idx + match.length;
   }
 

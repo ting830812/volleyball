@@ -811,7 +811,7 @@ export class StatsView {
       <div class="detail-header">
         <div class="detail-identity">
           <span class="detail-rank-badge">總排名 #${p.rank}</span>
-          <h2 class="detail-player-name" style="color:${getPlayerColor(p.id)}">${p.name}</h2>
+          <h2 class="detail-player-name pname-hl">${p.name}</h2>
           <span class="detail-meta-pill">出席 ${p.datesPlayed} 場 · 實戰 ${p.effectiveSets} 局（${p.ralliesPlayed} 球）· ${(p.draws || 0) > 0 ? `勝-敗-和 ${p.wins}-${p.losses}-${p.draws}` : `勝-敗 ${p.wins}-${p.losses}`}</span>
           ${
             p.bestSetLabels?.length

@@ -2856,14 +2856,26 @@ body,
   }
 }
 
-/* Global bold distinct-color player name highlighting */
+/* Global unified bold + underline player name highlighting */
 .pname-hl {
+  color: #fde047;
   font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: rgba(253, 224, 71, 0.72);
   letter-spacing: 0.01em;
 }
 
 .pname-pill {
+  color: #fde047 !important;
   font-weight: 800 !important;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: rgba(253, 224, 71, 0.65);
+  border-color: rgba(253, 224, 71, 0.35) !important;
+  background: rgba(253, 224, 71, 0.1) !important;
 }
 
 .ff-slash {

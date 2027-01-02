@@ -41,7 +41,7 @@ export const PLAYERS = {
   },
   player_b: {
     id: 'player_b',
-    name: '亭',
+    name: 'Ting',
     team: 'left',
     zone: 2,
     height: 1.78,
