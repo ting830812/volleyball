@@ -4,6 +4,7 @@
 // each +1/+0.5/-0.5/-1 point, with inline clip preview, MP4 download, and 3D Replay jump!
 
 import seasonStats from '../data/seasonStats.json';
+import { computeAllFunFacts } from '../data/funFacts.js';
 
 export const EVENT_META = {
   serve_ace: { label: '發球 ACE', short: 'Ace', delta: 1.0, group: 'dead_pos' },
@@ -43,6 +44,21 @@ function signClass(val) {
   if (val > 0) return 'pos';
   if (val < 0) return 'neg';
   return 'zero';
+}
+
+function fmtWr(w, l) {
+  return w + l > 0 ? `${((w / (w + l)) * 100).toFixed(1)}%` : '—';
+}
+
+function fmtWld(w, l, d) {
+  return d > 0 ? `${w}勝${l}敗${d}和` : `${w}勝${l}敗`;
+}
+
+function wrClass(wr) {
+  if (wr == null) return 'muted';
+  if (wr >= 60) return 'pos';
+  if (wr < 40) return 'neg';
+  return 'warn';
 }
 
 function isIOSDevice() {
@@ -86,12 +102,20 @@ export class StatsView {
     this.lastViewedEventUid = null;
     this.watchedEventUids = new Set();
 
+    // Detail sub-tab ('ledger' | 'funfacts') & Plan A Fun Facts state
+    this.detailTab = 'ledger';
+    this.ffMinSets = 3;
+    this.ffSortKey = 'tmN';
+    this.ffSortDir = 'desc';
+    this.funFactsMap = null;
+
     this.rendered = false;
   }
 
   mount() {
     if (this.rendered) return;
     this.rendered = true;
+    this.funFactsMap = computeAllFunFacts(this.data);
     this.renderShell();
     this.renderLeaderboard();
     this.renderHallOfFame();
@@ -112,6 +136,11 @@ export class StatsView {
     this.filterSet = opts.setNum ? String(opts.setNum) : 'all';
     this.filterSign = opts.sign || 'all';
     this.filterCode = opts.code || 'all';
+    if (opts.tab) {
+      this.detailTab = opts.tab;
+    } else if (opts.date || opts.setNum || opts.code) {
+      this.detailTab = 'ledger';
+    }
 
     if (this.elPlayerSelect) this.elPlayerSelect.value = playerId;
     this.renderLeaderboard();
@@ -817,6 +846,17 @@ export class StatsView {
         </div>
       </div>
 
+      <!-- Detail View Sub-Tabs -->
+      <div class="detail-tabs-bar" role="tablist">
+        <button class="detail-tab-btn ${this.detailTab === 'ledger' ? 'active' : ''}" data-dtab="ledger" role="tab">
+          📋 逐場得分與原片明細
+        </button>
+        <button class="detail-tab-btn ${this.detailTab === 'funfacts' ? 'active' : ''}" data-dtab="funfacts" role="tab">
+          🎲 趣味數據 ＆ 球友默契
+        </button>
+      </div>
+
+      ${this.detailTab === 'funfacts' ? this._renderFunFactsHtml(p) : `
       <!-- Per-Date Breakdown Pills -->
       <div class="detail-subblock">
         <div class="subblock-title">
@@ -931,7 +971,23 @@ export class StatsView {
           }
         </div>
       </div>
+      `}
     `;
+
+    this.elDetailContainer.querySelectorAll('.detail-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextTab = btn.dataset.dtab;
+        if (nextTab && nextTab !== this.detailTab) {
+          this.detailTab = nextTab;
+          this.renderPlayerDetail();
+        }
+      });
+    });
+
+    if (this.detailTab === 'funfacts') {
+      this._bindFunFactsEvents();
+      return;
+    }
 
     this.elDetailContainer.querySelectorAll('.set-pill-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -976,6 +1032,271 @@ export class StatsView {
       btn.addEventListener('click', () => {
         const ev = filteredEvents[Number(btn.dataset.evIdx)];
         if (ev) this.openVideoModal(ev);
+      });
+    });
+  }
+
+  _pickEligible(rels, countKey, wrKey, desiredMin) {
+    for (let m = desiredMin; m >= 1; m--) {
+      const list = rels.filter((r) => r[countKey] >= m && r[wrKey] !== null);
+      if (list.length > 0) return { list, usedMin: m };
+    }
+    return { list: [], usedMin: desiredMin };
+  }
+
+  _renderFunFactsHtml(p) {
+    if (!this.funFactsMap) {
+      this.funFactsMap = computeAllFunFacts(this.data);
+    }
+    const ff = this.funFactsMap.get(p.id);
+    if (!ff) return '<div class="ledger-empty">尚無趣味統計資料。</div>';
+
+    const { left, right, relations } = ff;
+    const lrBadge = (() => {
+      if (left.wr == null && right.wr == null) return { text: '場次累積中', cls: 'muted' };
+      if (left.wr != null && right.wr == null) return { text: '全場都在左半場出賽', cls: 'pos' };
+      if (right.wr != null && left.wr == null) return { text: '全場都在右半場出賽', cls: 'pos' };
+      const diff = left.wr - right.wr;
+      if (diff >= 12) return { text: `左場守護神（左場勝率 +${diff.toFixed(1)}%）`, cls: 'pos' };
+      if (diff <= -12) return { text: `右場戰神（右場勝率 +${Math.abs(diff).toFixed(1)}%）`, cls: 'pos' };
+      return { text: '左右半場均衡體質', cls: 'zero' };
+    })();
+
+    const mostTm = [...relations].filter((r) => r.tmN > 0).sort((a, b) => b.tmN - a.tmN || (b.tmWr ?? -1) - (a.tmWr ?? -1))[0];
+    const mostAdj = [...relations].filter((r) => r.adN > 0).sort((a, b) => b.adN - a.adN || (b.adWr ?? -1) - (a.adWr ?? -1))[0];
+    const mostOpp = [...relations].filter((r) => r.opN > 0).sort((a, b) => b.opN - a.opN || b.opL - a.opL)[0];
+
+    const tmPick = this._pickEligible(relations, 'tmN', 'tmWr', this.ffMinSets);
+    const bestTm = [...tmPick.list].sort((a, b) => b.tmWr - a.tmWr || b.tmN - a.tmN)[0];
+    const worstTm = [...tmPick.list].sort((a, b) => a.tmWr - b.tmWr || b.tmN - a.tmN)[0];
+
+    const adjPick = this._pickEligible(relations, 'adN', 'adWr', Math.min(this.ffMinSets, 3));
+    const bestAdj = [...adjPick.list].sort((a, b) => b.adWr - a.adWr || b.adN - a.adN)[0];
+    const worstAdj = [...adjPick.list].sort((a, b) => a.adWr - b.adWr || b.adN - a.adN)[0];
+
+    const cards = [
+      {
+        icon: '👯',
+        title: '最常同隊（常駐搭檔）',
+        who: mostTm ? mostTm.name : '—',
+        stat: mostTm ? `${mostTm.tmN} 局` : '—',
+        sub: mostTm ? `${fmtWld(mostTm.tmW, mostTm.tmL, mostTm.tmD)} · 勝率 ${fmtWr(mostTm.tmW, mostTm.tmL)}` : '尚無同隊紀錄',
+        tone: 'sky',
+      },
+      {
+        icon: '🧲',
+        title: '最常站隔壁（黏踢踢鄰居）',
+        who: mostAdj ? mostAdj.name : '—',
+        stat: mostAdj ? `${mostAdj.adN} 局` : '—',
+        sub: mostAdj
+          ? `同隊 ${mostAdj.tmN} 局中有 ${mostAdj.adN} 局站隔壁（${fmtWld(mostAdj.adW, mostAdj.adL, mostAdj.adD)}）`
+          : '尚無站隔壁紀錄',
+        tone: 'cyan',
+      },
+      {
+        icon: '⚔️',
+        title: '最常當對手（頭號宿敵）',
+        who: mostOpp ? mostOpp.name : '—',
+        stat: mostOpp ? `${mostOpp.opN} 局` : '—',
+        sub: mostOpp ? `對戰 ${fmtWld(mostOpp.opW, mostOpp.opL, mostOpp.opD)} · 勝率 ${fmtWr(mostOpp.opW, mostOpp.opL)}` : '尚無對手紀錄',
+        tone: 'gold',
+      },
+      {
+        icon: '🔥',
+        title: `同隊勝率最高（≥${tmPick.usedMin}局）`,
+        who: bestTm ? bestTm.name : '—',
+        stat: bestTm ? `${bestTm.tmWr.toFixed(1)}%` : '—',
+        sub: bestTm ? `${fmtWld(bestTm.tmW, bestTm.tmL, bestTm.tmD)} · 共同隊 ${bestTm.tmN} 局` : '樣本不足',
+        tone: 'pos',
+      },
+      {
+        icon: '🚧',
+        title: `同隊勝率最低（≥${tmPick.usedMin}局）`,
+        who: worstTm ? worstTm.name : '—',
+        stat: worstTm ? `${worstTm.tmWr.toFixed(1)}%` : '—',
+        sub: worstTm ? `${fmtWld(worstTm.tmW, worstTm.tmL, worstTm.tmD)} · 共同隊 ${worstTm.tmN} 局` : '樣本不足',
+        tone: 'neg',
+      },
+      {
+        icon: '⭐',
+        title: `神鄰居 vs 地雷鄰居（≥${adjPick.usedMin}局）`,
+        who: bestAdj && worstAdj ? (bestAdj.id === worstAdj.id ? bestAdj.name : `${bestAdj.name} / ${worstAdj.name}`) : '—',
+        stat: bestAdj && worstAdj
+          ? (bestAdj.id === worstAdj.id ? `${bestAdj.adWr.toFixed(0)}%` : `${bestAdj.adWr.toFixed(0)}% vs ${worstAdj.adWr.toFixed(0)}%`)
+          : '—',
+        sub: bestAdj && worstAdj
+          ? (bestAdj.id === worstAdj.id
+              ? `${fmtWld(bestAdj.adW, bestAdj.adL, bestAdj.adD)}`
+              : `神鄰居 ${fmtWld(bestAdj.adW, bestAdj.adL, bestAdj.adD)} ｜ 苦主 ${fmtWld(worstAdj.adW, worstAdj.adL, worstAdj.adD)}`)
+          : '樣本不足',
+        tone: 'purple',
+      },
+    ];
+
+    const sortedRels = [...relations].sort((a, b) => {
+      const va = a[this.ffSortKey];
+      const vb = b[this.ffSortKey];
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      if (vb !== va) return this.ffSortDir === 'desc' ? vb - va : va - vb;
+      return b.tmN - a.tmN;
+    });
+
+    const thArrow = (key, label) => {
+      const active = this.ffSortKey === key;
+      return `<th class="ff-sort-th ${active ? 'sort-active' : ''}" data-ff-sort="${key}">${label}${active ? (this.ffSortDir === 'desc' ? ' ▼' : ' ▲') : ''}</th>`;
+    };
+
+    const leftPct = left.wr != null ? left.wr : 0;
+    const rightPct = right.wr != null ? right.wr : 0;
+
+    return `
+      <!-- 1. Left vs Right Court Split -->
+      <div class="detail-subblock ff-block">
+        <div class="subblock-title">
+          <span>🧭 場地體質：左半場 vs 右半場勝率</span>
+          <span class="ff-lr-badge ${lrBadge.cls}">${lrBadge.text}</span>
+        </div>
+        <div class="ff-lr-grid">
+          <div class="ff-lr-card">
+            <div class="ff-lr-top">
+              <span class="ff-lr-side">◀ 左半場（${left.n} 局）</span>
+              <span class="ff-lr-pct ${wrClass(left.wr)}">${fmtWr(left.w, left.l)}</span>
+            </div>
+            <div class="ff-lr-track">
+              <div class="ff-lr-fill ${wrClass(left.wr)}" style="width: ${leftPct.toFixed(1)}%"></div>
+            </div>
+            <div class="ff-lr-meta">
+              <span>戰績 <strong>${fmtWld(left.w, left.l, left.d)}</strong></span>
+              <span>左場局均 <strong class="${left.avg != null ? signClass(left.avg) : 'muted'}">${fmtSigned(left.avg, 2)}</strong></span>
+            </div>
+          </div>
+
+          <div class="ff-lr-card">
+            <div class="ff-lr-top">
+              <span class="ff-lr-side">右半場（${right.n} 局） ▶</span>
+              <span class="ff-lr-pct ${wrClass(right.wr)}">${fmtWr(right.w, right.l)}</span>
+            </div>
+            <div class="ff-lr-track">
+              <div class="ff-lr-fill ${wrClass(right.wr)}" style="width: ${rightPct.toFixed(1)}%"></div>
+            </div>
+            <div class="ff-lr-meta">
+              <span>戰績 <strong>${fmtWld(right.w, right.l, right.d)}</strong></span>
+              <span>右場局均 <strong class="${right.avg != null ? signClass(right.avg) : 'muted'}">${fmtSigned(right.avg, 2)}</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 6 Highlight Cards + Threshold Toggle -->
+      <div class="detail-subblock ff-block">
+        <div class="subblock-title">
+          <span>🎲 球友默契亮點卡</span>
+          <div class="ff-threshold-bar">
+            <span class="subblock-hint">勝率門檻：</span>
+            ${[2, 3, 4]
+              .map(
+                (m) =>
+                  `<button class="ff-pill-btn ${this.ffMinSets === m ? 'active' : ''}" data-ff-min="${m}">≥${m}局</button>`
+              )
+              .join('')}
+          </div>
+        </div>
+        <div class="ff-cards-grid">
+          ${cards
+            .map(
+              (c) => `
+                <div class="ff-card tone-${c.tone}">
+                  <div class="ff-card-title">${c.icon} ${c.title}</div>
+                  <div class="ff-card-main">
+                    <span class="ff-card-who">${c.who}</span>
+                    <span class="ff-card-stat">${c.stat}</span>
+                  </div>
+                  <div class="ff-card-sub">${c.sub}</div>
+                </div>
+              `
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <!-- 3. Sortable Peer Relationship Table -->
+      <div class="detail-subblock ff-block">
+        <div class="subblock-title">
+          <span>📋 ${p.name} 與所有 ${relations.length} 位球友互動明細表</span>
+          <span class="subblock-hint">點擊欄位標題可排序；點擊任一球友可直接切換檢視他的數據</span>
+        </div>
+        <div class="stats-table-wrap">
+          <table class="stats-table ff-rel-table">
+            <thead>
+              <tr>
+                <th class="sticky-player">球友</th>
+                ${thArrow('tmN', '同隊局數')}
+                ${thArrow('tmWr', '同隊勝率')}
+                ${thArrow('adN', '站隔壁局數')}
+                ${thArrow('adWr', '站隔壁勝率')}
+                ${thArrow('opN', '當對手局數')}
+                ${thArrow('opWr', '對戰勝率')}
+                ${thArrow('avgWith', `同隊時${p.name}局均`)}
+              </tr>
+            </thead>
+            <tbody>
+              ${sortedRels
+                .map(
+                  (r) => `
+                    <tr class="ff-peer-row" data-peer-id="${r.id}">
+                      <td class="player-name-cell sticky-player"><span class="player-avatar-pill">${r.name}</span></td>
+                      <td class="num bold">${r.tmN || '·'}</td>
+                      <td class="num ${wrClass(r.tmWr)}">
+                        ${r.tmN ? `<strong>${fmtWr(r.tmW, r.tmL)}</strong> <span class="ff-wld-sub">(${fmtWld(r.tmW, r.tmL, r.tmD)})</span>` : '—'}
+                      </td>
+                      <td class="num bold">${r.adN || '·'}</td>
+                      <td class="num ${wrClass(r.adWr)}">
+                        ${r.adN ? `<strong>${fmtWr(r.adW, r.adL)}</strong> <span class="ff-wld-sub">(${fmtWld(r.adW, r.adL, r.adD)})</span>` : '—'}
+                      </td>
+                      <td class="num bold">${r.opN || '·'}</td>
+                      <td class="num ${wrClass(r.opWr)}">
+                        ${r.opN ? `<strong>${fmtWr(r.opW, r.opL)}</strong> <span class="ff-wld-sub">(${fmtWld(r.opW, r.opL, r.opD)})</span>` : '—'}
+                      </td>
+                      <td class="num bold ${r.avgWith == null ? 'muted' : r.avgWith >= p.advPerSet ? 'pos' : 'neg'}">
+                        ${fmtSigned(r.avgWith, 2)}
+                      </td>
+                    </tr>
+                  `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  _bindFunFactsEvents() {
+    this.elDetailContainer.querySelectorAll('.ff-pill-btn[data-ff-min]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.ffMinSets = Number(btn.dataset.ffMin);
+        this.renderPlayerDetail();
+      });
+    });
+
+    this.elDetailContainer.querySelectorAll('.ff-sort-th[data-ff-sort]').forEach((th) => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.ffSort;
+        if (this.ffSortKey === key) {
+          this.ffSortDir = this.ffSortDir === 'desc' ? 'asc' : 'desc';
+        } else {
+          this.ffSortKey = key;
+          this.ffSortDir = 'desc';
+        }
+        this.renderPlayerDetail();
+      });
+    });
+
+    this.elDetailContainer.querySelectorAll('.ff-peer-row[data-peer-id]').forEach((tr) => {
+      tr.addEventListener('click', () => {
+        this.selectPlayer(tr.dataset.peerId, { tab: 'funfacts', scrollToDetail: true });
       });
     });
   }
